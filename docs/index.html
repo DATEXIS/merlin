@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MERLIN-DDx: Learning Clinical Diagnostic Reasoning from Reference-Filtered Traces</title>
+<meta name="description" content="A four-stage generator–verifier pipeline that builds diagnostic reasoning traces over 10,400 MIMIC-IV admissions, and Qwen3 models fine-tuned on them. Findings of EACL 2027.">
+<meta property="og:title" content="MERLIN-DDx: Learning Clinical Diagnostic Reasoning from Reference-Filtered Traces">
+<meta property="og:description" content="Reference-filtered diagnostic reasoning traces over 10,400 MIMIC-IV admissions. Findings of EACL 2027.">
+<meta property="og:image" content="https://datexis.github.io/merlin/static/og.png">
+<meta property="og:url" content="https://datexis.github.io/merlin/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --ink: #0b1a2e;
+    --muted: #5b6676;
+    --line: #dde2e8;
+    --bg: #ffffff;
+    --soft: #f4f6f9;
+    --navy: #0e3d7c;
+    --orange: #e07b48;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 56px 24px 80px; }
+  a { color: var(--navy); }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 6px; text-align: center; letter-spacing: -0.01em; }
+  h1 .sub { display: block; font-size: 1.35rem; font-weight: 500; color: var(--muted); margin-top: 6px; }
+  h2 { font-size: 1.35rem; margin: 56px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .venue { text-align: center; color: var(--navy); font-weight: 600; margin: 14px 0 18px; }
+  .authors { text-align: center; margin: 0 0 4px; }
+  .authors span { white-space: nowrap; margin: 0 6px; }
+  .affil, .note { text-align: center; color: var(--muted); font-size: 0.92rem; margin: 2px 0; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 28px 0 8px; }
+  .buttons a, .buttons span {
+    display: inline-block; padding: 8px 18px; border-radius: 999px;
+    background: var(--ink); color: #fff; text-decoration: none; font-weight: 600; font-size: 0.95rem;
+  }
+  .buttons a:hover { background: var(--navy); }
+  .buttons span { background: var(--soft); color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+  figure { margin: 24px 0; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+  .teaser { max-width: 640px; margin: 24px auto 0; }
+  .teaser img { border-radius: 10px; }
+  figure.narrow img { max-width: 560px; margin: 0 auto; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 24px 0; }
+  .stat { background: var(--soft); border-radius: 10px; padding: 14px 12px; text-align: center; }
+  .stat b { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  .stat small { color: var(--muted); font-size: 0.85rem; line-height: 1.3; display: block; }
+  .callout { border-left: 3px solid var(--orange); background: #fdf5f0; padding: 12px 16px; border-radius: 0 8px 8px 0; font-size: 0.95rem; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { border-bottom: 1px solid var(--ink); font-weight: 600; }
+  thead tr:first-child th { border-bottom: 1px solid var(--line); text-align: center; }
+  tbody tr.group td { color: var(--muted); font-style: italic; padding-top: 14px; }
+  tbody tr.ft td:first-child { padding-left: 22px; }
+  tbody tr.merlin td { background: #fdf1ea; }
+  td.primary, th.primary { background: rgba(14, 61, 124, 0.06); }
+  tbody tr.merlin td.primary { background: #f7e3d6; }
+  td small { color: var(--muted); font-size: 0.78em; margin-left: 2px; }
+  .table-wrap { overflow-x: auto; margin: 16px 0 8px; }
+  .stages { width: 100%; font-size: 0.9rem; }
+  .stages td, .stages th { white-space: normal; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .stages td:first-child { font-weight: 700; color: var(--navy); }
+  pre {
+    background: var(--soft); border-radius: 8px; padding: 16px; overflow-x: auto;
+    font: 0.82rem/1.5 var(--mono); position: relative;
+  }
+  .copy {
+    position: absolute; top: 8px; right: 8px; font: 600 0.75rem/1 inherit; font-family: inherit;
+    border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 6px 10px; cursor: pointer;
+  }
+  ul.tight li { margin: 4px 0; }
+  footer { color: var(--muted); font-size: 0.85rem; margin-top: 64px; border-top: 1px solid var(--line); padding-top: 16px; }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 1.6rem; }
+    h1 .sub { font-size: 1.1rem; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>MERLIN-DDx<span class="sub">Learning Clinical Diagnostic Reasoning from Reference-Filtered Traces</span></h1>
+  <p class="venue">Findings of EACL 2027</p>
+  <p class="authors">
+    <span>Jan Frick<sup>1,*,†</sup></span>
+    <span>Dennis Fast<sup>1,*</sup></span>
+    <span>Conor Fallon<sup>1,*</sup></span>
+    <span>Konstantin Schlüter<sup>2</sup></span>
+    <span>Roseli Neuschäfer<sup>3</sup></span>
+    <span>Jonas Antonio Cittadino<sup>1</sup></span>
+    <span>Felix Gers<sup>1</sup></span>
+    <span>Alexander Löser<sup>1</sup></span>
+  </p>
+  <p class="affil"><sup>1</sup>Berliner Hochschule für Technik &nbsp; <sup>2</sup>Charité – Universitätsmedizin Berlin &nbsp; <sup>3</sup>Justus Liebig Universität Gießen</p>
+  <p class="note"><sup>*</sup>Equal contribution &nbsp; <sup>†</sup>Project lead</p>
+
+  <nav class="buttons">
+    <a href="https://arxiv.org/abs/2611.37309">arXiv</a>
+    <a href="https://arxiv.org/pdf/2611.37309">PDF</a>
+    <a href="https://github.com/DATEXIS/merlin">Code</a>
+    <a href="https://github.com/DATEXIS/merlin-ddx-annotator">Clinician study</a>
+    <span title="Credentialed access via PhysioNet, available on publication">Dataset: PhysioNet (soon)</span>
+  </nav>
+</header>
+
+<figure class="teaser">
+  <img src="static/og.png" alt="The four MERLIN-DDx stages on one case: symptoms (epigastric pain radiating to the back, nausea, fever), a ranked differential with cholecystitis first, lab reranking with elevated lipase moving pancreatitis to first, and discharge ICD codes K85.90, E86.0, E87.6, I10.">
+</figure>
+<p class="note">Illustrative textbook case, not a MIMIC-IV admission.</p>
+
+<section>
+  <h2>Abstract</h2>
+  <p>Large language models reason step by step in mathematics and code, but in clinical differential diagnosis (DDx) they still map notes straight to answers. One reason is that the supervision needed to teach clinical reasoning is largely missing, because clinical notes record conclusions rather than the reasoning traces behind them. We present a four-stage generator–verifier pipeline that builds this supervision. It generates diagnostic reasoning traces over real hospital admissions and checks the structured answer of every intermediate step against an external clinical reference (WikiDoc) and the recorded patient outcome (MIMIC-IV). The result is MERLIN-DDx, a dataset of 124,510 stage records over 10,400 admissions whose discharge diagnosis WikiDoc covers, of which 117,580 carry a verifier score; clinicians confirm the reference diagnosis in 77% of reviewed cases (inter-rater κ = 0.91).</p>
+  <p>We evaluate two admission-time tasks, differential diagnosis and ICD coding, predicting discharge codes from what was known on arrival. This is harder than coding finished discharge summaries, and closer to real decision support. Fine-tuning Qwen3 models (0.6B–32B) on MERLIN-DDx improves long-tail ICD performance (macro-F1) over the untuned base at every scale. Case-matched label-only controls, trained on the same cases and gold codes without traces, isolate what the traces add: 1.7 to 6.9 macro-F1 points at every scale, though not consistently on micro-F1. A data ablation at 8B shows macro-F1 rising with verifier-filter strictness, although stricter filtering retains fewer traces. An error analysis shows the gain reaches every frequency stratum and is especially large on low-frequency codes, which are improved but not solved. We release the dataset, pipeline, and prompts.</p>
+</section>
+
+<section>
+  <h2>The pipeline</h2>
+  <figure>
+    <img src="static/MERLIN_pipeline_conceptual.svg" alt="Pipeline: an admission note enters a loop where a generator LLM samples candidate reasoning traces and a verifier scores them against reference targets; traces at or above threshold go into the MERLIN-DDx dataset, which fine-tunes a student LLM.">
+    <figcaption>A generator samples candidate traces, a verifier scores each against a reference target, and traces at or above the stage threshold are kept. Below it, the stage regenerates until the round budget is spent, then falls back to a label-only target. Every accepted trace keeps its score, so the dataset can be re-filtered at other thresholds.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+  <table class="stages">
+    <thead><tr><th>Stage</th><th>Task</th><th>Reference target</th><th>Verifier</th><th>Accept at</th></tr></thead>
+    <tbody>
+      <tr><td>V1</td><td>Symptom extraction</td><td>WikiDoc symptom list for the confirmed disease</td><td>NormDot</td><td>≥ 0.60</td></tr>
+      <tr><td>V2</td><td>Diagnosis ranking</td><td>WikiDoc differential for the chief complaint</td><td>Reciprocal rank</td><td>≥ 0.50</td></tr>
+      <tr><td>V3</td><td>Lab-informed reranking (labs ≤ 12 h)</td><td>as V2</td><td>Reciprocal rank</td><td>≥ 0.80</td></tr>
+      <tr><td>V4</td><td>Discharge ICD-code prediction</td><td>MIMIC-IV discharge codes</td><td>micro-F1</td><td>≥ 0.55</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Generators: Qwen3-32B, MedGemma-27B and Llama-3.3-70B-Instruct, 30 candidates per round, up to 4 rounds per stage.</p>
+
+  <div class="stats">
+    <div class="stat"><b>10,400</b><small>MIMIC-IV admissions</small></div>
+    <div class="stat"><b>124,510</b><small>stage records</small></div>
+    <div class="stat"><b>117,580</b><small>with a verifier score</small></div>
+    <div class="stat"><b>7</b><small>chief complaints</small></div>
+  </div>
+
+  <p class="callout"><b>What the verifier checks.</b> The verifiers measure agreement with a reference target, not whether the reasoning is correct. A blinded clinician audit finds that the verifier loop does not improve clinician-rated rationale validity. Read "accepted trace" as "reference-filtered", not "verified".</p>
+</section>
+
+<section>
+  <h2>Results</h2>
+  <figure class="narrow">
+    <img src="static/main_icd_by_size_macro.svg" alt="Bar chart of ICD macro-F1 on the test split for Qwen3 0.6B, 8B, 14B and 32B: the MERLIN-fine-tuned model is highest at every size, above the label-only control and the untuned base.">
+    <figcaption><b>Fine-tuning on MERLIN-DDx improves ICD macro-F1 at every scale, beyond a label-only control</b> (same cases and codes, no traces). Test split, means over three evaluation repeats (8B fine-tuned: three training seeds), whiskers std.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th colspan="2">Diagnosis ranking</th><th colspan="4">ICD codes</th></tr>
+      <tr><th>Model</th><th>R@1</th><th>R@3</th><th>F1<sub>mic</sub></th><th class="primary">F1<sub>mac</sub></th><th>R<sub>mac</sub></th><th>P<sub>mac</sub></th></tr>
+    </thead>
+    <tbody>
+      <tr class="group"><td colspan="7">Untuned baselines</td></tr>
+      <tr><td>MedGemma-27B</td><td>51.8<small>±0.2</small></td><td>74.5<small>±0.3</small></td><td>29.4<small>±0.2</small></td><td class="primary">7.6<small>±0.1</small></td><td>9.1<small>±0.3</small></td><td>11.8<small>±0.3</small></td></tr>
+      <tr><td>Llama-3.3-70B-Instruct</td><td>51.1<small>±0.5</small></td><td>72.5<small>±0.6</small></td><td>29.7<small>±0.6</small></td><td class="primary">11.8<small>±0.7</small></td><td>14.4<small>±0.5</small></td><td>18.0<small>±0.4</small></td></tr>
+      <tr><td>Baichuan-M2-32B</td><td>49.6<small>±0.3</small></td><td>71.8<small>±0.7</small></td><td>32.4<small>±1.1</small></td><td class="primary">11.1<small>±0.9</small></td><td>14.8<small>±1.1</small></td><td>13.2<small>±1.0</small></td></tr>
+
+      <tr class="group"><td colspan="7">Qwen3 base and fine-tuned</td></tr>
+      <tr><td>Qwen3-0.6B</td><td>34.2<small>±0.3</small></td><td>52.9<small>±0.4</small></td><td>1.2<small>±0.1</small></td><td class="primary">0.1<small>±0.0</small></td><td>0.1<small>±0.0</small></td><td>0.4<small>±0.0</small></td></tr>
+      <tr class="ft"><td>+ label-only<sup>†</sup></td><td>11.4<small>±2.9</small></td><td>13.5<small>±3.3</small></td><td>33.4<small>±0.3</small></td><td class="primary">3.5<small>±0.0</small></td><td>3.6<small>±0.1</small></td><td>4.7<small>±0.4</small></td></tr>
+      <tr class="ft merlin"><td>+ MERLIN</td><td>51.0<small>±0.5</small></td><td>73.1<small>±0.7</small></td><td>43.6<small>±0.7</small></td><td class="primary">10.4<small>±0.4</small></td><td>10.4<small>±0.4</small></td><td>12.5<small>±0.6</small></td></tr>
+      <tr><td>Qwen3-8B</td><td>45.5<small>±0.5</small></td><td>66.6<small>±0.5</small></td><td>19.7<small>±0.1</small></td><td class="primary">5.0<small>±0.1</small></td><td>4.9<small>±0.2</small></td><td>9.1<small>±0.2</small></td></tr>
+      <tr class="ft"><td>+ label-only<sup>†*</sup></td><td>51.2<small>±1.4</small></td><td>68.7<small>±1.3</small></td><td>44.1<small>±0.6</small></td><td class="primary">11.3<small>±0.1</small></td><td>10.9<small>±0.1</small></td><td>14.6<small>±0.1</small></td></tr>
+      <tr class="ft merlin"><td>+ MERLIN<sup>*</sup></td><td><b>53.9</b><small>±0.5</small></td><td><u>76.3</u><small>±0.4</small></td><td>39.8<small>±4.2</small></td><td class="primary">13.0<small>±1.3</small></td><td>13.3<small>±0.9</small></td><td>17.8<small>±0.9</small></td></tr>
+      <tr><td>Qwen3-14B</td><td>49.0<small>±0.1</small></td><td>68.9<small>±0.3</small></td><td>30.7<small>±0.3</small></td><td class="primary">11.2<small>±0.2</small></td><td>14.0<small>±0.3</small></td><td>14.6<small>±0.3</small></td></tr>
+      <tr class="ft"><td>+ label-only<sup>†</sup></td><td>50.5<small>±2.2</small></td><td>65.3<small>±2.4</small></td><td>47.0<small>±0.3</small></td><td class="primary">14.5<small>±0.1</small></td><td>14.9<small>±0.2</small></td><td>17.6<small>±0.4</small></td></tr>
+      <tr class="ft merlin"><td>+ MERLIN</td><td>46.6<small>±1.3</small></td><td>68.7<small>±4.7</small></td><td><u>48.8</u><small>±0.5</small></td><td class="primary"><u>18.2</u><small>±0.6</small></td><td><u>17.9</u><small>±0.8</small></td><td><u>21.5</u><small>±0.7</small></td></tr>
+      <tr><td>Qwen3-32B</td><td>50.5<small>±0.7</small></td><td>70.3<small>±0.2</small></td><td>33.6<small>±0.1</small></td><td class="primary">13.1<small>±0.4</small></td><td>16.2<small>±0.6</small></td><td>15.9<small>±0.6</small></td></tr>
+      <tr class="ft"><td>+ label-only<sup>†</sup></td><td>27.9<small>±5.6</small></td><td>40.4<small>±8.2</small></td><td>47.3<small>±0.5</small></td><td class="primary">16.6<small>±0.5</small></td><td>17.1<small>±0.3</small></td><td>19.7<small>±0.8</small></td></tr>
+      <tr class="ft merlin"><td>+ MERLIN</td><td>36.0<small>±1.5</small></td><td><b>76.8</b><small>±1.5</small></td><td><b>50.7</b><small>±0.2</small></td><td class="primary"><b>20.9</b><small>±0.3</small></td><td><b>20.9</b><small>±0.5</small></td><td><b>23.6</b><small>±0.1</small></td></tr>
+
+      <tr class="group"><td colspan="7">Encoder classifier</td></tr>
+      <tr><td>BioClinical ModernBERT<sup>‡</sup></td><td>–</td><td>–</td><td>26.4<small>±0.8</small></td><td class="primary">8.2<small>±0.1</small></td><td>13.8<small>±2.3</small></td><td>7.0<small>±0.7</small></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note" style="text-align:left">Held-out test split (n = 2,184), admission-time protocol: no lab values, no reranking, dev-selected best epoch. F1<sub>mac</sub> over three-character ICD codes is the primary metric. <b>Bold</b> best, <u>underline</u> second best. ± is std over three evaluation repeats of one checkpoint; <sup>*</sup> rows are over three training seeds. <sup>†</sup>Label-only control: same cases, instructions, gold outputs and ICD-row oversampling, traces removed; at 0.6B and 32B it produces valid diagnosis-stage JSON for only about 21% and 46% of cases, which lowers its R@1/R@3. <sup>‡</sup>Strongest of three encoder classifiers retrained on our MIMIC-IV subset; ± over three training seeds.</p>
+
+  <figure>
+    <img src="static/dataset_ablation_8b_factorial.svg" alt="Two line plots for Qwen3-8B on the dev split: macro-F1 rises from unfiltered traces to half to full verifier thresholds, with and without duplicated ICD rows; micro-F1 is matched by oversampling alone.">
+    <figcaption><b>Stricter verifier filtering raises macro-F1.</b> Qwen3-8B, full fine-tuning, dev split. Macro-F1 (left) rises with filter strictness with and without duplicated ICD-coding rows; micro-F1 (right) is matched by oversampling alone.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Release</h2>
+  <ul class="tight">
+    <li><b>Code, prompts and splits</b>: <a href="https://github.com/DATEXIS/merlin">DATEXIS/merlin</a> (MIT). The aggregate result tables there reproduce every figure and table without MIMIC-IV access.</li>
+    <li><b>Dataset (MIMIC-IV-Ext-MERLIN-DDx)</b>: PhysioNet, credentialed access under the PhysioNet Credentialed Health Data License 1.5.0, available on publication.</li>
+    <li><b>Clinician studies</b>: annotation interface, protocol, rubric and analysis at <a href="https://github.com/DATEXIS/merlin-ddx-annotator">DATEXIS/merlin-ddx-annotator</a>.</li>
+  </ul>
+  <p>MERLIN-DDx is a research resource, not a diagnostic tool. It must not inform clinical decisions without prospective validation and regulatory review.</p>
+</section>
+
+<section>
+  <h2>Citation</h2>
+<pre id="bibtex"><button class="copy" type="button">Copy</button>@misc{frick2026merlinddx,
+  title         = {{MERLIN-DDx}: Learning Clinical Diagnostic Reasoning from Reference-Filtered Traces},
+  author        = {Frick, Jan and Fast, Dennis and Fallon, Conor and Schl{\"u}ter, Konstantin and Neusch{\"a}fer, Roseli and Cittadino, Jonas Antonio and Gers, Felix and L{\"o}ser, Alexander},
+  year          = {2026},
+  eprint        = {2611.37309},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  note          = {Findings of EACL 2027}
+}</pre>
+</section>
+
+<footer>
+  Datexis, Berliner Hochschule für Technik. WikiDoc content is CC BY-SA 3.0; MIMIC-IV and derived data fall under the PhysioNet Credentialed Health Data License 1.5.0.
+</footer>
+
+</main>
+<script>
+  document.querySelector(".copy").addEventListener("click", (e) => {
+    const text = document.getElementById("bibtex").innerText.replace(/^Copy\s*/, "");
+    navigator.clipboard.writeText(text);
+    e.target.textContent = "Copied";
+    setTimeout(() => (e.target.textContent = "Copy"), 1500);
+  });
+</script>
+</body>
+</html>
