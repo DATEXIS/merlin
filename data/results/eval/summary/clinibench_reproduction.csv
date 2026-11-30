@@ -1,0 +1,17 @@
+model,config,metric,published,recomputed,delta,asserted,provisional_artifact
+BiomedBERT,untuned,recall,30.74,30.74,-0.0,True,False
+BiomedBERT,untuned,precision,19.91,19.91,0.0,True,False
+BiomedBERT,untuned,f1,14.63,22.0,7.37,False,False
+BiomedBERT,untuned,md_acc,78.21,78.21,0.0,True,False
+BiomedBERT,tuned,recall,22.91,22.91,-0.0,True,False
+BiomedBERT,tuned,precision,29.55,29.55,0.0,True,False
+BiomedBERT,tuned,f1,21.74,20.71,-1.03,False,False
+BiomedBERT,tuned,md_acc,59.16,59.16,0.0,True,False
+GatorTronS,untuned,recall,30.45,35.36,4.91,False,True
+GatorTronS,untuned,precision,22.7,23.12,0.42,False,True
+GatorTronS,untuned,f1,18.46,25.77,7.31,False,True
+GatorTronS,untuned,md_acc,80.94,81.64,0.7,False,True
+GatorTronS,tuned,recall,28.61,28.61,-0.0,True,False
+GatorTronS,tuned,precision,33.44,33.44,0.0,True,False
+GatorTronS,tuned,f1,25.96,25.34,-0.62,False,False
+GatorTronS,tuned,md_acc,65.22,65.22,-0.0,True,False

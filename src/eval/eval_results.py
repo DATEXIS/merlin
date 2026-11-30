@@ -1,5 +1,5 @@
 """WandB eval-results download + local re-evaluation (the logic behind the
-`wandb_check` and `new_evals` stages of scripts/eval_analysis.py; formerly
+`wandb_check` and `new_evals` stages of scripts/eval/eval_analysis.py; formerly
 scripts/evaluate_eval_results.py).
 
 Why this exists: some eval runs uploaded their results artifact successfully
@@ -16,7 +16,7 @@ ignores both caches.
 
 Robustness:
   * OpenMP guard env vars are set *before* numpy/torch import (see
-    scripts/eval_analysis.py) to avoid the macOS "libomp double-load"
+    scripts/eval/eval_analysis.py) to avoid the macOS "libomp double-load"
     segfault when torch + scikit-learn are imported together.
   * Each artifact is evaluated in its own subprocess by default (invoked as
     `python -m src.eval.eval_results --single <collection>`): a native crash
@@ -37,13 +37,13 @@ import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-DEFAULT_ENTITY = "anon-entity"
+DEFAULT_ENTITY = "datexis-phd"
 DEFAULT_PROJECT = "merlin-eval-1.4"
 ARTIFACT_TYPE = "eval_results"
 CONFIG_JSON = REPO_ROOT / "config.json"
 METRICS_MARKER = "__METRICS__ "  # subprocess protocol
 
-# std (eval-time error-bar) seeds are done and 14b-full is stable
+# 2026-07-27: std (eval-time error-bar) seeds are done and 14b-full is stable
 # again -- restrict the pipeline to the seeds we actually want feeding the
 # metrics CSV: default seed 42 (no "-seed{N}" suffix at all) plus the std
 # seeds 43/44 (see EVAL_SEED_TEST_FAMILY_RE / EVAL_SEED_TEST_BASE_RE in
@@ -72,13 +72,14 @@ def filter_allowed_seeds(collections: list) -> list:
 def default_metrics_csv(project: str, data_dir: Path = None) -> Path:
     """Derived from `project` so bumping it (e.g. for the next merlin
     version) can't silently leave the filename pointing at stale data."""
-    return (data_dir or REPO_ROOT / "data") / f"eval_metrics_{project}.csv"
+    return ((data_dir or REPO_ROOT / "data")
+            / "results" / "eval" / "summary" / f"eval_metrics_{project}.csv")
 
 
 def default_download_dir(project: str) -> Path:
-    # "merlin-eval-1.4" -> data/results/evaluation/1_4
+    # "merlin-eval-1.4" -> data/results/eval/runs/1_4
     version = project.rsplit("-", 1)[-1].replace(".", "_")
-    return REPO_ROOT / "data" / "results" / "evaluation" / version
+    return REPO_ROOT / "data" / "results" / "eval" / "runs" / version
 
 
 def resolve_api_key() -> str:
@@ -130,7 +131,7 @@ def resolve_artifact(api, entity: str, project: str, collection_name: str):
 
 
 def _cached_pq_path(download_dir: Path, collection_name: str) -> Path | None:
-    """Local.pq path for `collection_name` if already downloaded, else None.
+    """Local .pq path for `collection_name` if already downloaded, else None.
     Checked before touching the WandB API at all, so a fully-cached run makes
     zero network calls."""
     art_dir = download_dir / collection_name

@@ -4,7 +4,7 @@ import pandas as pd
 from pathlib import Path
 
 # Mirrors `frequent_chief_complaints` / `max_rank` in
-# scripts/run_preprocesssing.py::filter_by_rank. That filter is only ever
+# scripts/data/run_preprocessing.py::filter_by_rank. That filter is only ever
 # reached for the *first* chief complaint in the loop (a stray `break` at
 # run_preprocesssing.py:80 exits after 'abdominal pain'), so every other
 # complaint's cc_*.pq -- including headache -- was generated from unranked
@@ -75,10 +75,10 @@ def resolve_cross_model_assignment(
     the identical choice for a given hadm_id).
 
     Returns (assignment, global_size):
-      assignment: {(subject_id, hadm_id): chosen_cc}, only for ids kept
-      global_size: {cc: # ids present in every model for that cc} — the
+      assignment  : {(subject_id, hadm_id): chosen_cc}, only for ids kept
+      global_size : {cc: # ids present in every model for that cc} — the
                     resource measure used for the low-resource tie-break
-      n_total_ids: total distinct (subject_id, hadm_id) seen anywhere,
+      n_total_ids : total distinct (subject_id, hadm_id) seen anywhere,
                     for reporting how many were dropped
     """
     per_model_idx = {d.name: _load_id_index(d) for d in model_dirs}
@@ -115,7 +115,7 @@ def build_complaint_map(assignment: dict[tuple, str]) -> dict[str, list]:
     Build {chief_complaint: [subject_id, ...]} from the cross-model cc
     assignment resolved once in resolve_cross_model_assignment().
 
-    This is used by scripts/run_preprocesssing.py's "Rare Case Filter"
+    This is used by scripts/data/run_preprocessing.py's "Rare Case Filter"
     (`filtered_notes['subject_id'].isin(subject_complaint_map[cc])`) to
     reproduce, on a later preprocessing run, the same cohort of subjects
     that ended up in the generated dataset for each chief complaint.
@@ -324,7 +324,7 @@ _VALID_SPLITS = {"train": "train", "dev": "dev", "val": "dev", "test": "test"}
 
 def combine_models(gen_data_dir: str, output_path: str) -> None:
     """
-    Concatenate all per-model.pq files into a single combined parquet.
+    Concatenate all per-model .pq files into a single combined parquet.
 
     Adds a 'gen_model' column with the model name and keeps only the
     columns defined in COMBINED_COLUMNS.

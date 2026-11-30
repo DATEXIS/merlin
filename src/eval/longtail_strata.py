@@ -14,18 +14,17 @@ longtail_config.py): head >= 100 training admissions, body 10-99, tail < 10
 (including codes never seen in training).
 
 Denominator note: per-stratum macro-F1 averages per-label F1 over labels that
-occur in the *test gold* set, whereas the headline macro-F1 in
-classification_metrics.calculate_icd_metrics_cpu averages over gold OR
-predicted labels. Stratum values therefore do not average back to the
-headline number -- predicted-only labels (false positives for a code that
-never appears in test gold) contribute a zero to the headline macro and are
-excluded here, because they have no training frequency to bucket them by.
+occur in the *test gold* set. The headline macro-F1 uses the same universe,
+because the eval pipeline drops predicted codes outside the test gold codes
+before scoring (VerifierArgs.set_labelspace), so the strata average back to it
+weighted by n_labels.
 
 Outputs
 -------
-data/results/evaluation/longtail_strata.csv per size/mode/stratum
-tables/table_longtail_body.tex LaTeX table body
+data/results/eval/summary/longtail_strata.csv   per size/mode/stratum
+paper/tables/table_longtail_body.tex    LaTeX table body
 """
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -36,11 +35,10 @@ import pyarrow.parquet as pq
 from src.eval import longtail_config as cfg
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EVAL_DIR = REPO_ROOT / "data" / "results" / "evaluation" / "1_4"
-NOTES_PQ = REPO_ROOT / "data" / "preprocessed_mimic" / "annotated_mimic_notes.pq"
+EVAL_DIR = REPO_ROOT / "data" / "results" / "eval" / "runs" / "1_4"
 INSTRUCTIONS_PQ = REPO_ROOT / "data" / "results" / "instructions" / cfg.TRAIN_INSTRUCTIONS
-OUT_CSV = REPO_ROOT / "data" / "results" / "evaluation" / "longtail_strata.csv"
-OUT_TEX = REPO_ROOT / "tables" / "table_longtail_body.tex"
+OUT_CSV = REPO_ROOT / "data" / "results" / "eval" / "summary" / "longtail_strata.csv"
+OUT_TEX = REPO_ROOT / "paper" / "tables" / "table_longtail_body.tex"
 
 
 def _short(codes) -> set:
@@ -58,16 +56,16 @@ def _short(codes) -> set:
 def training_frequency() -> pd.Series:
     """Per three-character code: number of TRAIN admissions carrying it.
 
-    Train admissions come from the instruction dataset actually used for the
-    headline recipe (read column-wise -- the full file does not fit in
-    memory), gold codes from the annotated MIMIC notes."""
-    ids = pq.read_table(INSTRUCTIONS_PQ, columns=["hadm_id", "split"]).to_pandas()
-    train_ids = set(ids.loc[ids["split"] == "train", "hadm_id"])
-    notes = pd.read_parquet(NOTES_PQ, columns=["hadm_id", "ICD_CODES"])
-    notes = notes[notes["hadm_id"].isin(train_ids)].drop_duplicates("hadm_id")
+    Read from the coding-stage (Verifier 4) targets of the instruction dataset
+    used for the headline recipe: reconciliation makes every target's code set
+    the admission's discharge codes. Switched from the annotated MIMIC notes
+    (2026-11-24, not in this checkout) after checking it reproduces the
+    published strata exactly (153/359/583 codes, 82.8% head share)."""
+    t = pq.read_table(INSTRUCTIONS_PQ, columns=["hadm_id", "split", "Verifier", "Output"]).to_pandas()
+    t = t[(t["split"] == "train") & (t["Verifier"] == 4)].drop_duplicates("hadm_id")
     freq = defaultdict(int)
-    for codes in notes["ICD_CODES"]:
-        for c in _short(codes):
+    for out in t["Output"]:
+        for c in _short(re.findall(r'"icd_code"\s*:\s*"([^"]+)"', out)):
             freq[c] += 1
     return pd.Series(freq, dtype=int).sort_values(ascending=False)
 
@@ -124,7 +122,7 @@ def run():
 
     rows = []
     for size, base, full in cfg.CHECKPOINTS:
-        for mode, coll in (("base", base), ("full", full)):
+        for mode, coll in (("base", base), ("label", cfg.LABEL_ONLY[size]), ("full", full)):
             res = score(coll, freq)
             for stratum, v in res.items():
                 rows.append(dict(model_size=size, mode=mode, stratum=stratum, **v))
@@ -141,8 +139,8 @@ def run():
 
 
 def _latex(df: pd.DataFrame, freq: pd.Series) -> str:
-    """F1-only (Recall dropped: it tracked F1 in every cell here
-    and added no separate signal -- and this table is
+    """F1-only (Recall dropped 2026-07-27: it tracked F1 in every cell here
+    and added no separate signal -- see revision notes -- and this table is
     now combined with the long-tail histogram in the appendix, so column
     space is at a premium). #labels row kept: it's the one piece of context
     (how many distinct codes are actually in each stratum) the main-text

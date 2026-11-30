@@ -93,9 +93,14 @@ spec:
               mountPath: /dev/shm
             - name: model-volume
               mountPath: /models
-            {% if cfg.namespace == 'merlin' %}
+            {% if cfg.namespace == 'clinibench' %}
             - name: merlin-ddx-pvc
               mountPath: /ft_models
+            {% endif %}
+            {% if cfg.get('output_volume') %}
+            - name: sft-output
+              mountPath: {{ cfg.output_volume.mount }}
+              readOnly: true
             {% endif %}
 
       volumes:
@@ -105,10 +110,16 @@ spec:
         - name: model-volume
           persistentVolumeClaim:
             claimName: model-volume
-        {% if cfg.namespace == 'merlin' %}
+        {% if cfg.namespace == 'clinibench' %}
         - name: merlin-ddx-pvc
           persistentVolumeClaim:
             claimName: merlin-ddx-ckpts-pvc
+        {% endif %}
+        {% if cfg.get('output_volume') %}
+        - name: sft-output
+          persistentVolumeClaim:
+            claimName: {{ cfg.output_volume.pvc }}
+            readOnly: true
         {% endif %}
 
       imagePullSecrets:

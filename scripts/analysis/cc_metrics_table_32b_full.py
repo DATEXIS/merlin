@@ -3,7 +3,7 @@ Chief-complaint breakdown of the paper's headline metric set --
 Symptoms (DotProduct), Diagnoses (V2 Recall@3), ICD F1 Micro, ICD F1 Macro --
 for ONE fixed checkpoint: test-32b-full-e3 (TEST split).
 
-Model choice: 32b-full-e3 over 8b-full-e3 -- best ICD F1
+Model choice (2026-07-28): 32b-full-e3 over 8b-full-e3 -- best ICD F1
 Macro (the paper's stated primary metric) and ICD F1 Micro among all full-FT
 checkpoints; has a mild 41/2184 (1.9%) V2 parse-failure rate on TEST (vs 0
 for 8b-full-e3), not large enough to distort a per-complaint cut.
@@ -14,7 +14,7 @@ each Chief Complaint subset instead of the whole test set; reimplemented
 here in numpy/pure Python (not imported) because the eval module pulls in
 torch + sentence-transformers which aren't needed for these formulas and
 weren't available in this environment. Verified byte-for-byte against
-data/eval_metrics_merlin-eval-1.4.csv's test-32b-full-e3 row before running
+data/results/eval/summary/eval_metrics_merlin-eval-1.4.csv's test-32b-full-e3 row before running
 per-complaint (whole-set numbers matched to within rounding: DotProduct
 59.18 vs 59.17, ICD F1 Micro/Macro 50.49/20.99 exact, Recall@3 75.09 exact).
 
@@ -41,13 +41,13 @@ import numpy as np
 import pandas as pd
 
 CKPT = "test-32b-full-e3"
-EVAL_PQ = Path(f"data/results/evaluation/1_4/eval_results_{CKPT}/eval_results_{CKPT}.pq")
-OUT_CSV = Path("data/results/evaluation/cc_metrics_table_32b_full.csv")
+EVAL_PQ = Path(f"data/results/eval/runs/1_4/eval_results_{CKPT}/eval_results_{CKPT}.pq")
+OUT_CSV = Path("data/results/eval/summary/cc_metrics_table_32b_full.csv")
 # Body-only, matching src/eval/paper_tables.py's convention: this script
 # regenerates table_cc_32b_full_body.tex; the wrapper (table_cc_32b_full.tex,
 # \input + \caption + \label + \end{table*}) is hand-maintained, same split
 # as table_main.tex/table_main_body.tex.
-OUT_TEX_BODY = Path("tables/table_cc_32b_full_body.tex")
+OUT_TEX_BODY = Path("paper/tables/table_cc_32b_full_body.tex")
 
 
 def safe_parse_list(value) -> list:

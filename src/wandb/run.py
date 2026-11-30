@@ -16,7 +16,7 @@ def init_wandb(run_name: str, eval_mode=False, tags=None, qa=False):
     wandb.login(key=key)
     return wandb.init(
         project=project_name,
-        entity='anon-entity',
+        entity='datexis-phd',
         name=run_name,
         tags=tags,
     )
@@ -24,7 +24,7 @@ def init_wandb(run_name: str, eval_mode=False, tags=None, qa=False):
 
 def extract_sft_epoch(job_name: str):
     """Pull the epoch out of an eval job_name. Handles both naming schemes
-    produced by eval_job_name() in scripts/eval_checkpoints.py:
+    produced by eval_job_name() in scripts/eval/eval_checkpoints.py:
       - default: eval-<run>-ep<N>-s<step>, e.g.
         'eval-ft-qwen3-8b-full-merlin-v1-ep1-s372' -> 1
       - short (a manifest entry sets `short_name`, e.g. v1.4's
@@ -62,7 +62,7 @@ def update_wandb_name_tags(run, exp_args: ExpArgs):
     # so use it as the run name — works for full and LoRA checkpoints, and for
     # both the default 'eval-<run>-ep<N>-s<step>' naming AND the short
     # '<short_name>-e<N>' naming (see eval_job_name() in
-    # scripts/eval_checkpoints.py / eval_config.yaml) --
+    # scripts/eval/eval_checkpoints.py / eval_config.yaml) --
     # anything without the 'eval-' prefix, if present, is used as-is.
     job_name = cfg.get('job_name', '')
     if exp_args.eval_mode and job_name:

@@ -1,0 +1,225 @@
+# In-cluster watchers for the ARR R2 W3 final-ICD-only control (run_plan.yaml #20-22):
+# dev eval per completed epoch -> best epoch by ICD F1 Macro -> test eval of
+# that epoch. Logic: src/eval/epoch_watcher.py, settings: eval_config.yaml `Watch:`
+# (eval servers on b200, clients on p100).
+#
+# Image: the existing vllm_client (has the eval_analysis metric deps); it lacks
+# jinja2 and kubectl, which are added at container start (kubectl checksum-verified).
+# Code: one tarball of the repo's src/ + scripts/ shared by all three Jobs. Build it
+# AFTER the config edits are final -- the watcher reads run_plan.yaml/eval_config.yaml
+# from the tarball, not from the laptop:
+#   tar czf /tmp/watch-code.tgz --exclude=__pycache__ src scripts
+#   kubectl create configmap watch-code-8b-v4only-2icd -n clinibench --from-file=code.tgz=/tmp/watch-code.tgz
+# Seed 42 only:
+#   kubectl apply -f k8s/watch_ft_8b_full_v4only2icd.yaml -l seed=42
+# All three:
+#   kubectl apply -f k8s/watch_ft_8b_full_v4only2icd.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    seed: "42"
+  name: watch-ft-8b-full-v4only2icd-v1-4
+  namespace: clinibench
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: watch-ft-8b-full-v4only2icd-v1-4
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector:
+        gpu: h200
+      imagePullSecrets:
+        - name: private-registry-auth
+      containers:
+        - name: watcher
+          image: registry.datexis.com/jfrick/vllm_client@sha256:4323443827bd7fe9f325c8f5edb76db734f582ed57e6811b340457e85425e4d4
+          workingDir: /code
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              tar xzf /code-tgz/code.tgz -C /code
+              pip install --no-cache-dir jinja2==3.1.4
+              python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.k8s.io/release/v1.35.7/bin/linux/amd64/kubectl', '/usr/local/bin/kubectl')"
+              echo "12e97f9d23a9f6cbb87b89becd6bd291e1a858a3379a4e11e2c822c4c1530052  /usr/local/bin/kubectl" | sha256sum -c
+              chmod +x /usr/local/bin/kubectl
+              exec python3 scripts/eval/watch_epochs_in_cluster.py --job_name ft-8b-full-v4only2icd-v1-4
+          env:
+            - name: PYTHONPATH
+              value: /code
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: WANDB_DIR
+              value: /tmp
+            - name: WANDB_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: wandb-secret
+                  key: api-key
+          resources:
+            requests:
+              cpu: "2"
+              memory: 16Gi
+            limits:
+              memory: 32Gi
+          volumeMounts:
+            - name: code
+              mountPath: /code
+            - name: code-tgz
+              mountPath: /code-tgz
+            - name: sft-output
+              mountPath: /ft_models
+              readOnly: true
+      volumes:
+        - name: code
+          emptyDir: {}
+        - name: code-tgz
+          configMap:
+            name: watch-code-8b-v4only-2icd
+        - name: sft-output
+          persistentVolumeClaim:
+            claimName: merlin-ddx-ckpts-pvc
+            readOnly: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    seed: "43"
+  name: watch-ft-8b-full-v4only2icd-seed43-v1-4
+  namespace: clinibench
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: watch-ft-8b-full-v4only2icd-seed43-v1-4
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector:
+        gpu: h200
+      imagePullSecrets:
+        - name: private-registry-auth
+      containers:
+        - name: watcher
+          image: registry.datexis.com/jfrick/vllm_client@sha256:4323443827bd7fe9f325c8f5edb76db734f582ed57e6811b340457e85425e4d4
+          workingDir: /code
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              tar xzf /code-tgz/code.tgz -C /code
+              pip install --no-cache-dir jinja2==3.1.4
+              python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.k8s.io/release/v1.35.7/bin/linux/amd64/kubectl', '/usr/local/bin/kubectl')"
+              echo "12e97f9d23a9f6cbb87b89becd6bd291e1a858a3379a4e11e2c822c4c1530052  /usr/local/bin/kubectl" | sha256sum -c
+              chmod +x /usr/local/bin/kubectl
+              exec python3 scripts/eval/watch_epochs_in_cluster.py --job_name ft-8b-full-v4only2icd-seed43-v1-4
+          env:
+            - name: PYTHONPATH
+              value: /code
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: WANDB_DIR
+              value: /tmp
+            - name: WANDB_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: wandb-secret
+                  key: api-key
+          resources:
+            requests:
+              cpu: "2"
+              memory: 16Gi
+            limits:
+              memory: 32Gi
+          volumeMounts:
+            - name: code
+              mountPath: /code
+            - name: code-tgz
+              mountPath: /code-tgz
+            - name: sft-output
+              mountPath: /ft_models
+              readOnly: true
+      volumes:
+        - name: code
+          emptyDir: {}
+        - name: code-tgz
+          configMap:
+            name: watch-code-8b-v4only-2icd
+        - name: sft-output
+          persistentVolumeClaim:
+            claimName: merlin-ddx-ckpts-pvc
+            readOnly: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    seed: "44"
+  name: watch-ft-8b-full-v4only2icd-seed44-v1-4
+  namespace: clinibench
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: watch-ft-8b-full-v4only2icd-seed44-v1-4
+    spec:
+      restartPolicy: OnFailure
+      nodeSelector:
+        gpu: h200
+      imagePullSecrets:
+        - name: private-registry-auth
+      containers:
+        - name: watcher
+          image: registry.datexis.com/jfrick/vllm_client@sha256:4323443827bd7fe9f325c8f5edb76db734f582ed57e6811b340457e85425e4d4
+          workingDir: /code
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              tar xzf /code-tgz/code.tgz -C /code
+              pip install --no-cache-dir jinja2==3.1.4
+              python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.k8s.io/release/v1.35.7/bin/linux/amd64/kubectl', '/usr/local/bin/kubectl')"
+              echo "12e97f9d23a9f6cbb87b89becd6bd291e1a858a3379a4e11e2c822c4c1530052  /usr/local/bin/kubectl" | sha256sum -c
+              chmod +x /usr/local/bin/kubectl
+              exec python3 scripts/eval/watch_epochs_in_cluster.py --job_name ft-8b-full-v4only2icd-seed44-v1-4
+          env:
+            - name: PYTHONPATH
+              value: /code
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: WANDB_DIR
+              value: /tmp
+            - name: WANDB_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: wandb-secret
+                  key: api-key
+          resources:
+            requests:
+              cpu: "2"
+              memory: 16Gi
+            limits:
+              memory: 32Gi
+          volumeMounts:
+            - name: code
+              mountPath: /code
+            - name: code-tgz
+              mountPath: /code-tgz
+            - name: sft-output
+              mountPath: /ft_models
+              readOnly: true
+      volumes:
+        - name: code
+          emptyDir: {}
+        - name: code-tgz
+          configMap:
+            name: watch-code-8b-v4only-2icd
+        - name: sft-output
+          persistentVolumeClaim:
+            claimName: merlin-ddx-ckpts-pvc
+            readOnly: true

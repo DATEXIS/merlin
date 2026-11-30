@@ -1,0 +1,10 @@
+Chief Complaint,candidates,retained,excluded,excluded_%,"code matched, rank > 2 (worse than fuzzy)","fuzzy match, not admitted for this complaint",no discharge code in WikiDoc list,in_final_dataset
+abdominal pain,11587.0,3316.0,8271.0,71.4,4095.0,400.0,3776.0,2641.0
+back pain,2626.0,1063.0,1563.0,59.5,883.0,0.0,680.0,1040.0
+chest pain,5095.0,1970.0,3125.0,61.3,2541.0,0.0,584.0,1921.0
+cough,2126.0,1110.0,1016.0,47.8,707.0,0.0,309.0,1072.0
+diarrhea,2059.0,448.0,1611.0,78.2,747.0,0.0,864.0,443.0
+dyspnea,8067.0,4239.0,3828.0,47.5,2971.0,739.0,118.0,3012.0
+headache,1322.0,271.0,1051.0,79.5,387.0,0.0,664.0,271.0
+all (pairs),32882.0,12417.0,20465.0,62.2,12331.0,1139.0,6995.0,10400.0
+all (unique admissions),30011.0,11802.0,18209.0,60.7,,,,

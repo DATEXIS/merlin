@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: vllm-remote-pod
-          image: registry.example.com/anon/vllm_client:latest
+          image: registry.datexis.com/jfrick/vllm_client:latest
           command: ["/usr/sbin/sshd", "-D"]
           env:
             - name: OPENAI_API_BASE

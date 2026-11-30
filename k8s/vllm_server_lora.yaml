@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: vllm-server-lora-qwen
-  namespace: merlin
+  namespace: clinibench
 spec:
   replicas: 1
   selector:
@@ -73,7 +73,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: vllm-server-lora-qwen
-  namespace: merlin
+  namespace: clinibench
 spec:
   selector:
     app: vllm-server-lora-qwen

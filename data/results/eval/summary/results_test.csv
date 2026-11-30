@@ -1,0 +1,18 @@
+collection,V2 Accuracy@1,V2 Recall@3,model_size,dataset,mode,epoch,is_base,is_test,is_external,model_name,ICD F1 Micro,ICD F1 Macro,V2 F1 Micro@1,V2 F1 Macro@1,V2 MRR,CosSim,DotProduct,V1 JSON Valid Rate,V2 JSON Valid Rate,V4 JSON Valid Rate,ICD len,ICD label len,n_samples,ICD Precision Micro,ICD Recall Micro,ICD Precision Macro,ICD Recall Macro,V2 Recall@1,V2 Recall@5,V2 Recall@10
+test-06b-base,34.43,53.16,0.6b,,,,True,True,False,,1.19,0.11,34.43,19.12,43.36,4.49,51.28,42.35,100.0,100.0,0.43,11.74,2184.0,16.76,0.62,0.4,0.08,34.43,55.95,56.0
+test-14b-base,48.81,68.54,14b,,,,True,True,False,,30.44,10.95,48.81,27.89,59.94,18.45,56.88,99.95,100.0,100.0,11.49,11.74,2184.0,30.77,30.12,14.44,13.67,48.81,76.88,78.98
+test-32b-base,50.27,70.56,32b,,,,True,True,False,,33.48,12.66,50.27,26.77,61.36,21.09,59.05,99.91,100.0,100.0,9.97,11.74,2184.0,36.44,30.96,15.71,15.44,50.27,77.01,80.86
+test-8b-base,45.56,67.08,8b,,,,True,True,False,,19.54,4.92,45.56,23.98,55.77,11.08,53.91,56.09,100.0,100.0,4.52,11.74,2184.0,35.13,13.53,8.91,4.72,45.56,70.19,70.24
+test-06b-full-e4,51.1,73.81,0.6b,thrfull-icd2,full,4.0,False,True,False,,43.73,10.02,51.1,26.46,63.95,26.57,61.65,100.0,100.0,100.0,11.09,11.74,2184.0,45.02,42.51,11.85,9.91,51.1,80.95,87.59
+test-06b-r128-e4,52.52,74.22,0.6b,thrfull-icd2,lora,4.0,False,True,False,,43.25,9.84,52.52,29.15,64.79,26.35,61.39,100.0,100.0,100.0,10.86,11.74,2184.0,45.01,41.63,11.52,9.89,52.52,80.63,87.91
+test-14b-full-e3,45.42,64.88,14b,thrfull-icd2,full,3.0,False,True,False,,49.0,18.86,45.42,24.38,56.19,0.75,50.38,1.83,84.29,99.5,10.47,11.74,2184.0,51.97,46.35,22.26,18.59,45.42,70.97,75.64
+test-14b-r128-e3,45.15,75.69,14b,thrfull-icd2,lora,3.0,False,True,False,,47.5,16.99,45.15,24.69,61.66,25.43,61.05,100.0,100.0,100.0,12.09,11.74,2184.0,46.81,48.2,19.21,17.69,45.15,82.51,88.46
+test-32b-full-e3,34.8,75.09,32b,thrfull-icd2,full,3.0,False,True,False,,50.49,20.99,34.8,20.28,56.31,18.59,59.17,84.66,98.12,100.0,11.88,11.74,2184.0,50.2,50.78,23.61,21.05,34.8,82.28,87.77
+test-32b-r256-e4,37.73,78.07,32b,thrfull-icd2,lora,4.0,False,True,False,,49.61,20.55,37.73,20.63,58.64,26.35,61.42,100.0,100.0,100.0,12.79,11.74,2184.0,47.57,51.84,21.54,21.48,37.73,84.02,89.15
+test-8b-full-e3,53.39,75.82,8b,thrfull-icd2,full,3.0,False,True,False,,43.53,13.86,53.39,31.16,66.0,18.88,59.1,85.9,100.0,99.95,9.48,11.74,2184.0,48.73,39.34,17.62,13.52,53.39,83.56,89.38
+test-8b-r128-e3,46.2,63.69,8b,thrfull-icd2,lora,3.0,False,True,False,,17.86,4.91,46.2,21.94,55.21,7.37,53.08,32.6,90.43,69.78,3.03,11.74,2184.0,43.5,11.23,12.23,3.91,46.2,67.77,69.41
+test-baichuan-m2-32b,49.31,72.44,,,external,,False,True,True,Baichuan-M2-32B,32.95,11.51,49.31,27.94,61.71,18.54,57.18,99.18,100.0,100.0,11.81,11.74,2184.0,32.84,33.05,13.63,15.29,49.31,79.12,82.1
+test-meditron3-8b,2.7,4.58,,,external,,False,True,True,MEDITRON3-8B,0.0,0.0,2.7,2.84,3.72,1.38,50.52,14.19,10.58,0.0,0.0,11.74,2184.0,0.0,0.0,0.0,0.0,2.7,5.08,5.27
+test-encoder-bioclinical-modernbert-base-balanced-bce,,,,,encoder,,False,True,True,BioClinical ModernBERT-base balanced BCE,26.43,8.18,,,,,,,,,,,2184.0,21.43,36.08,6.98,13.79,,,
+test-encoder-official-sproto-full-parameter-tuning,,,,,encoder,,False,True,True,S-Proto full parameter tuning,29.78,4.46,,,,,,,,,,,2184.0,19.2,66.38,3.58,10.59,,,
+test-encoder-pubmedbert-balanced-bce,,,,,encoder,,False,True,True,PubMedBERT balanced BCE,16.21,4.28,,,,,,,,,,,2184.0,9.85,69.88,2.94,27.74,,,

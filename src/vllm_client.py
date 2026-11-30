@@ -21,7 +21,7 @@ from src.utils import is_model_chat_based
 logger = logging.getLogger()
 
 
-def get_api_config(service_name='vllm-server', namespace='merlin', local=False) -> dict:
+def get_api_config(service_name='vllm-server', namespace='clinibench', local=False) -> dict:
     if local:
         api_base = "http://localhost:8000/v1"
     else:

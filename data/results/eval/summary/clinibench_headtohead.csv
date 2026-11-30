@@ -1,0 +1,11 @@
+system,family,budget,codes_per_adm,recall,precision,f1,micro_f1,map_at_n,md_acc,provisional_artifact
+MERLIN-32B,MERLIN,emitted,11.93,21.05,23.61,20.99,50.37,40.26,67.49,False
+MERLIN-8B,MERLIN,emitted,9.59,13.52,17.62,13.86,43.31,31.21,64.84,False
+GatorTronS (tuned),encoder,full,33.57,29.31,27.94,25.45,29.35,41.61,71.38,False
+GatorTronS (tuned),encoder,top-20,20.0,21.11,29.26,21.58,34.26,36.54,61.72,False
+GatorTronS (untuned),encoder,full,6.89,16.28,29.12,19.26,56.31,40.02,56.09,True
+GatorTronS (untuned),encoder,top-20,20.0,30.18,23.43,24.6,48.7,56.63,79.85,True
+BiomedBERT (tuned),encoder,full,40.43,26.31,23.12,21.26,24.46,38.72,69.96,False
+BiomedBERT (tuned),encoder,top-20,20.0,16.25,23.92,16.78,32.07,32.67,58.2,False
+BiomedBERT (untuned),encoder,full,6.79,12.84,22.86,15.1,53.25,37.16,54.08,False
+BiomedBERT (untuned),encoder,top-20,20.0,25.33,17.99,19.64,46.2,52.69,76.74,False
