@@ -1,0 +1,15 @@
+# Second SFT checkpoint volume: merlin-ddx-ckpts-pvc was 83% full (1.6TB free)
+# on 2026-09-16, too little for a 32B full-FT run (~1.7TB with per-epoch
+# optimizer state). Used via run_plan.yaml `output_volume`.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: merlin-ddx-ckpts-2
+  namespace: clinibench
+spec:
+  storageClassName: shared
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 2500Gi

@@ -1,121 +1,32 @@
-# MERLIN-DDX — Anonymized Code Release
+# MERLIN-DDx
 
-Code accompanying the submission *MERLIN-DDX: Learning Diagnostic Reasoning
-from Traces Verified Against External Clinical References*. Provided for review
-under double-blind conditions: identifiers (usernames, registry hosts, tracking
-entities, cluster namespaces) are replaced with neutral placeholders. Cluster
-topology, image structure and config schema are unchanged, so the pipeline is
-documented end to end.
-
-Clinical notes record conclusions, not the reasoning behind them. MERLIN-DDX
-builds that missing supervision: a four-stage generator–verifier pipeline
-samples diagnostic reasoning traces over real hospital admissions and checks
-every intermediate step against an external clinical reference (WikiDoc) and the
-recorded outcome (MIMIC-IV). Traces that clear their stage threshold become
-supervised fine-tuning data for Qwen3 students.
-
-Three terms are used consistently here and in the paper: **the pipeline** is the
-method; **MERLIN-DDX** is the dataset it produces; **+ MERLIN** marks a Qwen3
-base model fine-tuned on that dataset.
-
----
-
-## 1. The dataset in numbers
+Code for *MERLIN-DDx: Learning Clinical Diagnostic Reasoning from
+Reference-Filtered Traces* (Findings of EACL 2027).
 
 | | |
 | :--- | :--- |
-| Admissions | 10,400 (train 7,299 / dev 917 / test 2,184) |
-| Four-stage chains | 31,200 (each admission run by all three generators) |
-| Stage-level reasoning records | 124,510, of which 117,580 carry a verifier score |
-| Chief complaints | 7 (dyspnea, abdominal pain, chest pain, cough, back pain, diarrhea, headache) |
-| WikiDoc coverage | 155 distinct symptom features, 361 candidate diagnoses |
-| Label space | 1,157 distinct three-character ICD codes, median 12 per admission |
-| Train-split SFT records | 82,789 = 55,974 accepted traces + 26,815 label-only fallbacks |
-| Generators | Qwen3-32B, MedGemma-27B, Llama-3.3-70B-Instruct |
-| Students | Qwen3 0.6B / 8B / 14B / 32B |
+| Pipeline, training, evaluation, paper figures | this repository |
+| Clinician studies (annotation interface, protocol, rubric, analysis) | [DATEXIS/merlin-ddx-annotator](https://github.com/DATEXIS/merlin-ddx-annotator) |
+| Dataset (MIMIC-IV-Ext-MERLIN-DDx) | PhysioNet, credentialed access (on publication) |
 
-Primary metric is **macro-F1 over three-character ICD codes** — the label space
-is large and heavily imbalanced, so macro weights each category equally instead
-of letting frequent codes dominate.
+Clinical notes record conclusions, not the reasoning behind them. MERLIN-DDx
+builds that missing supervision: a four-stage generator–verifier pipeline
+samples diagnostic reasoning traces over 10,400 real MIMIC-IV admissions and
+scores every step against an external clinical reference (WikiDoc) or the
+recorded discharge codes. Traces that clear their stage threshold become
+supervised fine-tuning data for Qwen3 students (0.6B–32B).
 
----
+The verifiers check agreement with a reference target, not reasoning
+correctness: a blinded clinician audit (Appendix B) finds that the loop does not
+improve clinician-rated rationale validity. Read "accepted trace" as
+"reference-filtered", not "verified".
 
-## 2. What is and is not in this repository
+## The pipeline
 
-**Included**
-
-| Path | Contents |
-| :--- | :--- |
-| `src/` | All library code: pipeline, preprocessing, postprocessing, fine-tuning, evaluation, error analysis, k8s templating. |
-| `src/pipeline/prompts.py` | The full generation prompts for all four stages (Appendix H of the paper). |
-| `scripts/` | Thin CLIs. Every script is driven by a YAML config; the command line only selects *what* to run. |
-| `k8s/` | Standalone manifests (vLLM server/client, PVCs, debug pod). |
-| `deployment/` | Dockerfiles and pinned requirements for the server / client / fine-tuning images. |
-| `data/medical_schemes/` | WikiDoc-derived symptom and diagnosis schemas per chief complaint (not MIMIC-derived). |
-| `data/results/` | **Aggregate** metric tables only — `eval_metrics_*.csv`, error-analysis rate tables, encoder baseline summary. |
-| `figures/` | The figures the paper and appendix use, as emitted by `src/eval/`. |
-
-This release is scoped to what the paper reports: `scripts/` carries one entry
-point per pipeline stage, and `src/eval/` one module per paper figure or table
-plus the shared machinery they build on (`plot_common.py`,
-`checkpoint_metrics.py`, `classification_metrics.py`, `eval_results.py`).
-Exploratory and superseded figure variants are not included.
-
-The working tree also carried ~20 per-sweep config variants (one per seed ×
-model-size × dataset arm), differing only in `job_name` / `short_name`, `seed`
-and GPU fields. One representative of each kind is kept:
-`eval_base_models_config_test.yaml` for a test-split baseline sweep and
-`eval_error_bars_config_seed43.yaml` for a seed-repeat eval.
-
-**Deliberately excluded**
-
-- **All MIMIC-IV data and anything derived from it** — admission notes, labs,
-  preprocessed splits, reasoning traces, instruction datasets, and per-admission
-  prediction dumps. These fall under the PhysioNet Credentialed Health Data
-  License and cannot be redistributed. Credentialed users can regenerate every
-  one of them from the scripts here.
-- Model checkpoints (size), experiment-tracking run directories, credentials.
-
-Row-level artifacts keyed by `subject_id` / `hadm_id` are excluded even where
-small, for the same reason. The tables under `data/results/` are aggregates over
-the 2,184-admission test split and contain no patient-level rows.
-
----
-
-## 3. Requirements
-
-**Data**
-
-- **MIMIC-IV** (credentialed PhysioNet access) — the ICD-10-coded `hosp` subset.
-  Admission notes are reconstructed following van Aken et al. (2021); labs are
-  those drawn within 12 h of admission; labels are the discharge ICD codes.
-- **WikiDoc** — the external clinical reference. Each chief complaint maps to one
-  WikiDoc differential-diagnosis table; the distilled schemas are checked in
-  under `data/medical_schemes/`.
-
-**Infrastructure**
-
-- A **Kubernetes** cluster with GPU nodes. Generation, fine-tuning and evaluation
-  all run as k8s Jobs against vLLM servers; namespace, PVC names and image
-  references live in the YAML configs.
-- A container registry reachable from the cluster (placeholder:
-  `registry.example.com/anon/...`).
-- **Weights & Biases** for experiment tracking and as the transport for
-  generation artifacts and eval results.
-
-Copy `.env.example` to `.env` and fill in `WANDB_API_KEY`,
-`HUGGING_FACE_HUB_TOKEN`, and your entity/project.
-
----
-
-## 4. The generator–verifier pipeline
-
-Each stage pairs a generation prompt with a verifier that scores the output
-against an external reference target. The generator samples **30 candidate
-traces per round** and keeps the best-scoring one; if it falls below the stage
-threshold the round repeats, up to **4 rounds**, after which the stage falls back
-to a label-only target. Every accepted trace retains its verifier score, so the
-dataset can be re-filtered at other thresholds.
+Per stage, the generator samples 30 candidates per round and keeps the
+best-scoring one. Below the stage threshold the round repeats, up to 4 rounds,
+then the stage falls back to a label-only target. Generators: Qwen3-32B,
+MedGemma-27B, Llama-3.3-70B-Instruct.
 
 | Stage | Task | Reference target | Verifier metric | Accept at |
 | :--- | :--- | :--- | :--- | :--- |
@@ -124,117 +35,92 @@ dataset can be re-filtered at other thresholds.
 | **V3** | Lab-informed reranking (labs ≤ 12 h) | as V2 | Reciprocal rank | ≥ 0.80 |
 | **V4** | Discharge ICD-code prediction | MIMIC-IV discharge codes | micro-F1 | ≥ 0.55 |
 
-Thresholds come from a fixed construction rule — each sits at or just above its
-stage's mean verifier score — not from tuning on downstream performance.
+Evaluation scores V2 (diagnosis ranking) and V4 (ICD coding) from admission-time
+information only. The primary metric is macro-F1 over three-character ICD
+codes. Prompts: `src/pipeline/prompts.py`.
 
-**At evaluation time only V2 and V4 are scored.** V3 is skipped: lab values are
-not admission-time evidence, and using them would break the task definition. V1
-still runs because V2 conditions on it, but NormDot is a construction-time
-acceptance gate measuring agreement with a disease-level prototype, not a
-per-note extraction metric — it is reported as a pipeline diagnostic only.
+## Requirements
 
----
+- **MIMIC-IV v2.2** and **MIMIC-IV-Note v2.2**, which need credentialed
+  PhysioNet access. Nothing derived from them is in this repository; all tracked
+  tables are aggregates.
+- A **Kubernetes** cluster with GPU nodes. Generation, fine-tuning and evaluation
+  run as k8s Jobs against vLLM servers.
+- **Weights & Biases** for tracking and as the transport for generation and eval
+  artifacts.
+- Python ≥ 3.10.
 
-## 5. Configuration
+## Setup
 
-Settings live in YAML, one file per concern; flags only select stages.
-
-| Config | Drives | Contents |
-| :--- | :--- | :--- |
-| `pipeline_config.yaml` | `pipeline_start` / `pipeline_stop` | Generation: generator selection, verifier thresholds, round budget, deployment. |
-| `run_plan.yaml` | `launch_all` | Every SFT run (LoRA and full-FT, incl. FSDP) as one plan: shared `defaults` plus per-run overrides. Backs Table 5. |
-| `eval_config.yaml` | `eval_checkpoints`, `eval_base_models`, `eval_analysis` | Checkpoint sweep manifests, base-model list, shared serving/client params, and the `Analysis:` block for local post-processing. |
-| `eval_base_models_config_test.yaml` | `eval_base_models` | Test-split eval of the untuned bases and external baselines — the baseline rows of Table 1. |
-| `eval_error_bars_config_seed43.yaml` | `eval_base_models`, `eval_checkpoints` | Re-evaluates fixed checkpoints at a different client sampling seed; source of the ± in Table 1 and the whiskers in Figure 1. |
-
----
-
-## 6. Workflow
-
-| Step | Command | Description |
-| :--- | :--- | :--- |
-| 1. Preprocess | `python scripts/run_preprocesssing.py` | Builds the admission notes and splits from raw MIMIC-IV for the 7 chief complaints. |
-| 2. Generate | `python scripts/pipeline_start.py` | Runs the four-stage generator–verifier loop on the cluster. |
-| 3. Download + postprocess | `python scripts/download_gen_data.py` then `python scripts/run_postprocessing.py` | Fetches generation artifacts, merges the three generators, builds the instruction-dataset variants (accepted + fallback, ICD-row duplication, drop control). |
-| 4. Upload datasets | `python scripts/upload_datasets_to_pvc.py` | Pushes the instruction datasets to the cluster PVC. |
-| 5. Fine-tune | `python scripts/launch_all.py [--only <substr>]` | Launches all (or a subset of) SFT runs from `run_plan.yaml` as parallel k8s Jobs. |
-| 6. Evaluate | `python scripts/eval_checkpoints.py` · `eval_base_models.py` | Serves each checkpoint / base model with vLLM and runs the admission-time eval (resumable). |
-| 7. Analyze + plot | `python scripts/eval_analysis.py wandb_check new_evals create_plots` | Pulls new results, re-evaluates locally, writes the reshaped results table, renders every paper figure. |
-| 8. Error analysis | `python scripts/qa_deterministic.py` · `qa_full_code.py` | The error decomposition behind Table 2 and the granularity breakdown. Every class is an exact set operation on gold vs. predicted three-character categories; no model scores them. |
-| 9. Dataset analyses | `python scripts/dataset_analyses.py` · `scripts/analysis/*.py` | Corpus-level figures: label-frequency long tail, per-chief-complaint mapping quality. |
-
-Epoch selection is on **dev** by ICD macro-F1; the selected checkpoint is
-reported on the held-out **test** split.
-
-`eval_analysis.py` also exposes two independent stages: `encoder_results` (folds
-in the encoder classifiers retrained on our subset) and `clinibench` (rescores
-the published encoder baselines on our test admissions under one stated
-protocol — see `src/eval/clinibench_headtohead.py` for the protocol and the
-reproduction audit).
-
-Figures are written to `figures/`, LaTeX tables to `tables/`, CSV outputs to
-`data/results/`.
-
----
-
-## 7. Where each paper figure and table comes from
-
-| Paper | Generated by |
-| :--- | :--- |
-| Figure 1 — ICD macro-F1 by scale, base vs. + MERLIN | `src/eval/main_figure_plots_macro.py` |
-| Figures 2, 5 — pipeline schematic and implementation view | Hand-drawn (TikZ); PDFs in `figures/` |
-| Figure 3 — data-construction ablation | `src/eval/ablation_plots.py` |
-| Figure 4 — WikiDoc mapping quality per chief complaint | `scripts/analysis/match_category_by_chief_complaint.py` |
-| Figure 6 — verifier scores across generation rounds | `src/eval/generation_plots.py` |
-| Figure 7 — epoch-selection trade-off | `src/eval/epoch_tradeoff_plots.py` |
-| Figure 8 — training-seed robustness (8B, both arms) | `src/eval/robustness_plots.py` |
-| Figure 9 — label-frequency distribution | `src/eval/dataset_analyses/icd_longtail.py` |
-| Table 1 — main test-split results | `src/eval/paper_tables.py` (`table_main`) |
-| Table 2 — where the ICD gain comes from | `src/eval/paper_tables.py` (`table_qa`), `scripts/qa_deterministic.py` |
-| Tables 3, 4 — dataset composition and stage accounting | Counts emitted by `scripts/run_postprocessing.py` |
-| Table 5 — per-run fine-tuning configuration | `scripts/run_plan.yaml` |
-| Table 6 — chief-complaint breakdown (32B + MERLIN) | `scripts/analysis/cc_metrics_table_32b_full.py` |
-| Table 7 — encoder ICD-prediction baselines | `src/eval/encoder_metrics.py`, `src/eval/clinibench_headtohead.py` |
-| Table 8 — head / body / tail detail | `src/eval/longtail_strata.py` |
-| Table 9 — data-construction ablation, exact values | `src/eval/paper_tables.py` (`table_ablation`) |
-| Table 10 — LoRA vs. full fine-tuning | `src/eval/paper_tables.py` (`table_lora`) |
-| Appendix E.2 — NormDot gate values | `src/eval/paper_tables.py` (`table_symptom`) |
-
----
-
-## 8. Container images
+Generation, fine-tuning and evaluation run inside the container images, whose
+pinned requirements are in `deployment/`. Locally you only need the analysis
+stack:
 
 ```bash
-python scripts/docker_build.py          # builds + pushes server / client / fine-tuning images
+pip install pandas numpy matplotlib seaborn pyyaml pyarrow scikit-learn wandb torch torchmetrics
+cp .env.example .env                  # fill in WANDB_API_KEY, HUGGING_FACE_HUB_TOKEN
+python scripts/infra/docker_build.py  # build + push the vLLM server/client and fine-tuning images
 ```
 
-Dockerfiles are in `deployment/`. Replace the registry placeholder in the YAML
-configs (`server_image`, `client_image`) with your own before building.
+Before building the client image, place the ICD-9 and ICD-10 code-description
+tables at `data/mimic-iv/icd_codes_9.csv` and `data/mimic-iv/icd_codes_10.csv`
+(not shipped here; `src/exp_args.py` reads them).
 
----
+The configs
+carry the values we used: W&B entity `datexis-phd`, namespace `clinibench`,
+images under `registry.datexis.com/jfrick/`, plus PVC names. Change them for
+your cluster in `scripts/configs/*.yaml`, `scripts/infra/docker_build.py` and
+`k8s/`.
 
-## 9. Reproducing the reported numbers
+All settings live in `scripts/configs/`; the command line only selects stages.
 
-With credentialed MIMIC-IV access and a GPU cluster, steps 1–9 regenerate every
-table and figure. Without cluster access, the aggregate tables under
-`data/results/` are the exact inputs to the plotting code, so
-`python scripts/eval_analysis.py create_plots` reproduces the figures in
-`figures/` directly.
+| Config | Drives |
+| :--- | :--- |
+| `pipeline_config.yaml` | Generation: generators, verifier thresholds, round budget, deployment |
+| `run_plan.yaml` | Fine-tuning: every SFT run (LoRA and full FT, incl. FSDP) as one plan |
+| `eval_config.yaml` | Evaluation: checkpoint manifests, base models, serving/client params, analysis |
 
----
+## Running it
 
-## 10. Licensing
+Run everything from the repository root.
 
-The code in this repository (`src/`, `scripts/`, `deployment/`, `k8s/`) is
-released under the **MIT License** (see `LICENSE`). This covers the pipeline,
-training, and evaluation code only — it does not extend to any data.
+| Step | Command | What it does |
+| :--- | :--- | :--- |
+| 1. Preprocess | `python scripts/data/run_preprocessing.py` | Builds admission notes and splits from MIMIC-IV for the 7 chief complaints and maps each admission to WikiDoc. |
+| 2. Generate | `python scripts/infra/pipeline_start.py` | Runs the generator–verifier loop on the cluster (`pipeline_stop.py` tears it down). |
+| 3. Postprocess | `python scripts/data/download_gen_data.py` then `run_postprocessing.py` | Fetches the generation output, merges the three generators, builds every instruction-dataset variant. |
+| 4. Upload | `python scripts/infra/upload_datasets_to_pvc.py` | Copies the datasets to the cluster PVC. |
+| 5. Fine-tune | `python scripts/infra/launch_all.py [--only <substr>]` | Launches the SFT runs in `run_plan.yaml` as k8s Jobs. |
+| 6. Evaluate | `python scripts/eval/eval_checkpoints.py` · `eval_base_models.py` | Serves each checkpoint or base model with vLLM and runs the admission-time eval (resumable). |
+| 7. Analyze | `python scripts/eval/eval_analysis.py wandb_check new_evals create_plots` | Pulls finished evals from W&B, re-scores them locally, writes `data/results/eval/summary/`, renders the figures. |
 
-MIMIC-IV is used under the **PhysioNet Credentialed Health Data License 1.5.0**.
-MERLIN-DDX is derived from it and will be released under the same terms,
-requiring the same CITI training and credentialing — which is why no
-MIMIC-derived artifact appears in this repository. The WikiDoc content used as
-the external reference is licensed **CC BY-SA 3.0** and is used and attributed
-under those terms.
+Checkpoints are selected on **dev** by ICD macro-F1 and reported on **test**.
+For test-split runs and evaluation repeats, set `Client_Job.split: test` and
+`Client_Job.seed` in `eval_config.yaml`. As an alternative to step 6,
+`k8s/watch_ft_*.yaml` runs a per-epoch watcher in the cluster that does the
+dev selection and the test eval on its own.
 
-MERLIN-DDX is a research resource, not a deployed diagnostic tool, and must not
-inform clinical decisions without prospective validation and regulatory review.
+**Without MIMIC-IV or a cluster**, the aggregate tables under
+`data/results/eval/summary/` are the exact inputs to the figure and table code:
+
+```bash
+python scripts/eval/eval_analysis.py create_plots   # figures -> paper/figures/
+python -m src.eval.paper_tables                     # table bodies -> paper/tables/
+```
+
+## More documentation
+
+- [docs/paper_scripts.md](docs/paper_scripts.md): which script produces each figure, table and number in the paper, and the control runs behind them
+- [docs/notes.md](docs/notes.md): known issues (labs in V3/V4 prompts, one failed seed evaluation)
+- [docs/physionet_export.md](docs/physionet_export.md): rebuilding the PhysioNet release
+- [scripts/README.md](scripts/README.md): script layout
+
+## License
+
+Code: **MIT** (see `LICENSE`); it covers the code only, not any data. MIMIC-IV
+and the derived MERLIN-DDx dataset fall under the **PhysioNet Credentialed
+Health Data License 1.5.0**. WikiDoc content (`data/medical_schemes/`) is
+**CC BY-SA 3.0**.
+
+MERLIN-DDx is a research resource, not a diagnostic tool, and must not inform
+clinical decisions without prospective validation and regulatory review.

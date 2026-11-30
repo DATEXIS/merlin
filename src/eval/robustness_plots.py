@@ -4,42 +4,47 @@ once each on the TEST split, per ablation ARM (see ARMS below).
 
 Arm 1, "thrfull2icd" (the paper's headline run, "with reasoning traces"):
 ft-8b-full-thrfull2icd-v1-4, paper seed 42 + two robustness-check seeds,
-43/44 -- see run_plan.yaml runs 14-15. Each seed trained epochs=3 only
-(the dev-selected best epoch for this model/dataset).
+43/44 -- see run_plan.yaml runs 14-15 and scripts/eval/watch_sft_and_eval.py.
+Each seed trained epochs=3 only (the dev-selected best epoch for this
+model/dataset).
 
 Arm 2, "mimic-icd2" (the traces-vs-no-traces ablation's other arm, "no
 reasoning traces" / label-only): ft-8b-full-mimic-2icd-v1-4, seed 42 +
-43/44 -- see run_plan.yaml runs 16-17. Each seed trained the full 4 epochs
-(unlike thrfull2icd, epoch 4 is the dev-selected best here, not an early-stop
-point -- we confirmed that epoch 4 is best for both new seeds
+43/44 -- see run_plan.yaml runs 16-17 and
+scripts/eval/watch_and_eval_epochs.py + scripts/eval_checkpoints_config_test_8b_
+mimic_icd2_seed{43,44}.yaml. Each seed trained the full 4 epochs (unlike
+thrfull2icd, epoch 4 is the dev-selected best here, not an early-stop
+point -- confirmed 2026-07-30 that epoch 4 is best for both new seeds
 too, matching seed 42).
 
 Metrics plotted and colors both come from src/eval/robustness_plot_config.py
 -- edit that file, not this one, to change either. Metric selection matches
-plot_common.DEFAULT_METRIC_SELECTION (the same 4 metrics every other
+checkpoint_plots.DEFAULT_METRIC_SELECTION (the same 4 metrics every other
 bar plot in the paper uses), so these figures stay comparable to the rest.
 
-Data source: data/eval_metrics_merlin-eval-1.4.csv, rows named in each arm's
+Data source: data/results/eval/summary/eval_metrics_merlin-eval-1.4.csv, rows named in each arm's
 `rows` dict below. Both arms' seed-43/44 rows have the doubled "-seed{N}"
 suffix (a naming quirk from src/wandb/run.py's automatic -seed{N} suffix
 stacking with the short_name already containing it); harmless here since we
 key off the row name directly instead of parsing it with
 checkpoint_metrics.py's FAMILY_RE.
 
-Outputs per arm (data/results/evaluation/, figures/main/):
+Outputs per arm (data/results/eval/summary/, paper/figures/main/):
   {csv_stem}_per_seed_metrics.csv / {csv_stem}_summary.csv, {fig_stem}.png/.pdf
 thrfull2icd keeps its original filenames (csv_stem="robustness", i.e.
 robustness_per_seed_metrics.csv / robustness_summary.csv, fig_stem=
-"robustness_seed_variance") for backward compatibility with anything that already points at them.
+"robustness_seed_variance") for backward compat with paper/
+EACL_2026_revision_notes.md and any .tex that already points at them.
 
 Plus one combined figure once every arm in COMBINED_ARM_ORDER has run: a 1
-row x N-arm panel (repo's "2x1" convention -- the shared 2x1 layout), shared y-axis, so the with-traces/no-traces arms are
-directly comparable side by side: figures/main/
+row x N-arm panel (repo's "2x1" convention -- see paper_plots.
+plot_main_figure_2x1), shared y-axis, so the with-traces/no-traces arms are
+directly comparable side by side: paper/figures/main/
 robustness_seed_variance_2x1.png/.pdf. No separate CSV -- the two per-arm
 CSVs above already have the underlying numbers.
 
 Run as `python -m src.eval.robustness_plots` from repo root (same
-convention -- this module does `from src...` imports so a
+convention as paper_plots.py -- this module does `from src...` imports so a
 plain `python src/eval/robustness_plots.py` won't resolve them). Regenerates
 every arm in ARMS by default (which also produces the combined figure);
 `--arm mimic-icd2` runs just one arm and skips the combined figure.
@@ -57,9 +62,9 @@ from src.eval.robustness_plot_config import (
 )
 
 REPO = Path(__file__).resolve().parents[2]
-IN_CSV = REPO / "data" / "eval_metrics_merlin-eval-1.4.csv"
-OUT_FIG_DIR = REPO / "figures" / "main"
-OUT_DATA_DIR = REPO / "data" / "results" / "evaluation"
+IN_CSV = REPO / "data" / "results" / "eval" / "summary" / "eval_metrics_merlin-eval-1.4.csv"
+OUT_FIG_DIR = REPO / "paper" / "figures" / "main"
+OUT_DATA_DIR = REPO / "data" / "results" / "eval" / "summary"
 
 ARMS = {
     "thrfull2icd": dict(
@@ -78,8 +83,11 @@ ARMS = {
     "mimic-icd2": dict(
         rows={
             42: "test-8b-mimic-icd2-e4",
-            43: "test-8b-mimic-icd2-seed43-e4-seed43",
-            44: "test-8b-mimic-icd2-seed44-e4-seed44",
+            # Retrained checkpoints. NOT "test-8b-mimic-icd2-seed{43,44}": those
+            # are eval repeats of the seed-42 checkpoint (Table 1's +-). Until
+            # 2026-11-20 this arm pointed there by mistake.
+            43: "test-8b-full-mimic-icd2-seed43-e4-seed43",
+            44: "test-8b-full-mimic-icd2-seed44-e4-seed44",
         },
         title="ft-8b-full-mimic-2icd-v1-4 (no traces) -- seed robustness "
               "(3 seeds, TEST split, epoch 4)",
@@ -91,10 +99,30 @@ ARMS = {
 }
 
 # Combined side-by-side figure (repo convention: "AxB" = A columns, B row(s)
-# -- the shared 1x2 subplot layout), one
+# -- see paper_plots.plot_main_figure_2x1's plt.subplots(1, 2, ...)), one
 # panel per arm sharing a y-axis so magnitudes are directly comparable.
 COMBINED_ARM_ORDER = ["thrfull2icd", "mimic-icd2"]
 COMBINED_FIG_STEM = "robustness_seed_variance_2x1"
+
+# --- print sizing for the combined figure --------------------------------------
+# The 2x1 is embedded at 0.99\columnwidth in a two-column EACL layout (~3.3in),
+# but was drawn at 9.3in, so LaTeX scaled every label down ~2.8x. Draw it at the
+# final printed size (1:1) and set fonts in true printed points. The single-arm
+# and grouped figures are diagnostics, not paper figures, so they keep their
+# original larger canvas. 2026-08-04.
+COL_WIDTH_IN = 3.3
+COMBINED_FIG_SIZE = (COL_WIDTH_IN, 2.5)
+# `short_title` still runs off the end of a half-column panel and collides with
+# its neighbour, so the combined figure wraps it onto two lines.
+COMBINED_PANEL_TITLES = {
+    "thrfull2icd": "+ MERLIN\n(with traces, ep. 3)",
+    "mimic-icd2": "+ label-only\n(no traces, ep. 4)",
+}
+FS_TITLE = 7      # per-panel arm title
+FS_TICK = 6.5     # metric names / y ticks
+FS_YLABEL = 7
+FS_LEGEND = 6.5
+FS_SUPTITLE = 7.5
 
 # Single-panel grouped-bar alternative to the 2x1 (one Axes, clustered bars
 # per metric instead of two side-by-side Axes) -- more compact, and puts the
@@ -114,7 +142,7 @@ def load_per_seed(rows: dict, in_csv: Path = IN_CSV) -> pd.DataFrame:
 def write_csvs(sub: pd.DataFrame, csv_stem: str, out_dir: Path = OUT_DATA_DIR):
     """Per-seed raw values + summary stats (mean/std/min/max/range/cv_%) --
     the same shape as the original hand-produced robustness_per_seed_metrics
-    .csv / robustness_summary.csv, now generated here instead of
+    .csv / robustness_summary.csv (2026-07-17), now generated here instead of
     out-of-band so a new arm doesn't need its own one-off notebook cell."""
     out_dir.mkdir(parents=True, exist_ok=True)
     per_seed_path = out_dir / f"{csv_stem}_per_seed_metrics.csv"
@@ -137,10 +165,15 @@ def write_csvs(sub: pd.DataFrame, csv_stem: str, out_dir: Path = OUT_DATA_DIR):
     return per_seed_path, summary_path
 
 
-def _draw_arm(ax, sub: pd.DataFrame, title: str, show_ylabel: bool = True, fontsize: int = 10):
+def _draw_arm(ax, sub: pd.DataFrame, title: str, show_ylabel: bool = True, fontsize: int = 10,
+              tick_fontsize: float = 10, ylabel_fontsize: float = 10, scale: float = 1.0):
     """Draw one arm's mean+-std bars / per-seed scatter onto an existing Axes.
     Shared by the single-arm and combined (2x1) figures so the two never
-    drift apart visually."""
+    drift apart visually.
+
+    `scale` shrinks line widths, marker areas and cap sizes together with the
+    canvas, so the column-width combined figure keeps the same visual weight
+    as the full-size single-arm one instead of looking clotted."""
     names = [n for n, _ in METRICS]
     x = np.arange(len(names))
 
@@ -150,25 +183,30 @@ def _draw_arm(ax, sub: pd.DataFrame, title: str, show_ylabel: bool = True, fonts
     # Solid FULL_COLOR fill (no alpha wash) so this bar matches every other
     # full-FT bar in the paper instead of reading as a separate, paler
     # palette. Error bar gets the same white-halo treatment as
-    # a thick white line under a thin dark one, so
+    # methodology_bars_plot.py: a thick white line under a thin dark one, so
     # it stays legible wherever it crosses a seed marker or the bar edge.
-    ax.bar(x, means, color=BAR_COLOR, edgecolor="#1F1F1F", linewidth=1.2, zorder=2)
+    ax.bar(x, means, color=BAR_COLOR, edgecolor="#1F1F1F", linewidth=1.2 * scale, zorder=2)
     ax.errorbar(x, means, yerr=stds, fmt="none", ecolor="white",
-                elinewidth=3.2, capsize=5, capthick=3.2, zorder=2.5)
+                elinewidth=3.2 * scale, capsize=5 * scale, capthick=3.2 * scale, zorder=2.5)
     ax.errorbar(x, means, yerr=stds, fmt="none", ecolor="#1A1A1A",
-                elinewidth=1.1, capsize=4, capthick=1.1, zorder=2.6)
+                elinewidth=1.1 * scale, capsize=4 * scale, capthick=1.1 * scale, zorder=2.6)
     for seed in sub.index:
         jitter = (np.random.RandomState(seed).rand(len(names)) - 0.5) * 0.12
         ax.scatter(x + jitter, sub.loc[seed, names], color=SEED_COLORS[seed],
-                   marker=SEED_MARKERS[seed], s=90 if seed == PAPER_SEED else 60,
-                   edgecolor="black", linewidth=0.5, zorder=3,
+                   marker=SEED_MARKERS[seed],
+                   s=(90 if seed == PAPER_SEED else 60) * scale ** 2,
+                   edgecolor="black", linewidth=0.5 * scale, zorder=3,
                    label=f"seed {seed}" + (" (paper)" if seed == PAPER_SEED else ""))
     ax.set_xticks(x)
-    ax.set_xticklabels(names, rotation=20, ha="right")
+    ax.set_xticklabels(names, rotation=20, ha="right", fontsize=tick_fontsize)
+    ax.tick_params(axis="y", labelsize=tick_fontsize)
+    ax.tick_params(axis="both", length=2 * scale, pad=1.5)
     if show_ylabel:
-        ax.set_ylabel("%")
+        ax.set_ylabel("%", fontsize=ylabel_fontsize)
     ax.set_title(title, fontsize=fontsize)
-    ax.grid(axis="y", alpha=0.3, zorder=0)
+    ax.grid(axis="y", alpha=0.3, zorder=0, linewidth=0.6 * scale)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
     return names
 
 
@@ -189,28 +227,35 @@ def plot_robustness_combined(subs: dict, arm_order: list = None,
                              fig_stem: str = COMBINED_FIG_STEM, out_dir: Path = OUT_FIG_DIR):
     """Side-by-side (1 row x N arms) comparison, one panel per arm, sharing a
     y-axis so the two arms' magnitudes/error bars are directly comparable --
-    the shared 2x1 convention (1 row, 2 columns)."""
+    same convention as paper_plots.plot_main_figure_2x1 (1 row, 2 columns)."""
     arm_order = arm_order or list(subs)
     n = len(arm_order)
-    fig, axes = plt.subplots(1, n, figsize=(6.5 * n / 1.4, 4.5), sharey=True)
+    # Drawn at final printed size (see COMBINED_FIG_SIZE) so LaTeX does not
+    # downscale the labels.
+    fig, axes = plt.subplots(1, n, figsize=COMBINED_FIG_SIZE, sharey=True)
     if n == 1:
         axes = [axes]
 
     handles_labels = None
     for i, arm_name in enumerate(arm_order):
         arm = ARMS[arm_name]
-        names = _draw_arm(axes[i], subs[arm_name], arm["short_title"], show_ylabel=(i == 0))
+        title = COMBINED_PANEL_TITLES.get(arm_name, arm["short_title"])
+        names = _draw_arm(axes[i], subs[arm_name], title, show_ylabel=(i == 0),
+                          fontsize=FS_TITLE, tick_fontsize=FS_TICK,
+                          ylabel_fontsize=FS_YLABEL, scale=0.55)
         if handles_labels is None:
             handles_labels = axes[i].get_legend_handles_labels()
 
-    fig.suptitle("8B full-FT -- seed robustness, with vs. without reasoning traces "
-                 "(3 seeds each, TEST split)", fontsize=11, y=1.06)
-    fig.legend(*handles_labels, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.0),
-               frameon=False, fontsize=9)
-    fig.tight_layout()
+    # Short suptitle: the arm/seed/split detail already lives in the LaTeX
+    # caption, and a two-line title at column width crowds out the panels.
+    fig.tight_layout(w_pad=0.4, rect=[0, 0, 1, 0.90])
+    fig.suptitle("8B full-FT -- training-seed robustness", fontsize=FS_SUPTITLE, y=1.02)
+    fig.legend(*handles_labels, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.985),
+               frameon=False, fontsize=FS_LEGEND, handlelength=1.0,
+               handletextpad=0.3, columnspacing=1.0)
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_dir / f"{fig_stem}.png", dpi=150, bbox_inches="tight")
+    fig.savefig(out_dir / f"{fig_stem}.png", dpi=400, bbox_inches="tight")
     fig.savefig(out_dir / f"{fig_stem}.pdf", bbox_inches="tight")
     plt.close(fig)
     print(f"Saved {out_dir / f'{fig_stem}.png'} (+ .pdf), arms: {arm_order}")
@@ -301,10 +346,14 @@ def run_arm(arm_name: str):
     return sub
 
 
-def run_all(arm_names=None):
-    """Regenerate every arm and the combined figures. argparse-free, so
-    scripts/eval_analysis.py can call it directly."""
-    arm_names = arm_names or list(ARMS)
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arm", choices=list(ARMS), default=None,
+                    help="Regenerate just one arm (default: all arms in ARMS). "
+                         "The combined 2x1 figure only runs when every arm in "
+                         "COMBINED_ARM_ORDER is included, so --arm skips it.")
+    args = ap.parse_args()
+    arm_names = [args.arm] if args.arm else list(ARMS)
     subs = {}
     for arm_name in arm_names:
         print(f"=== {arm_name} ===")
@@ -315,17 +364,6 @@ def run_all(arm_names=None):
         plot_robustness_combined(subs, COMBINED_ARM_ORDER)
         print("=== combined (grouped, one panel) ===")
         plot_robustness_grouped(subs, COMBINED_ARM_ORDER)
-    return subs
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--arm", choices=list(ARMS), default=None,
-                    help="Regenerate just one arm (default: all arms in ARMS). "
-                         "The combined 2x1 figure only runs when every arm in "
-                         "COMBINED_ARM_ORDER is included, so --arm skips it.")
-    args = ap.parse_args()
-    run_all([args.arm] if args.arm else None)
 
 
 if __name__ == "__main__":

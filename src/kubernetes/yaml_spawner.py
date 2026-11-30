@@ -104,8 +104,17 @@ def _jsonpath(kind, name, namespace, path):
 
 
 def wait_for_job_complete(job_name, namespace="default", poll=10):
-    """Block until a Job succeeds (True) or fails (False)."""
+    """Block until a Job succeeds (True) or fails (False). A Job deleted from
+    outside (e.g. the cluster's idle-GPU reaper) counts as failed -- its status
+    fields would otherwise read empty forever and this would never return."""
     while True:
+        res = subprocess.run(
+            [get_kubectl_path(), "get", "job", job_name, "-n", namespace, "-o", "name"],
+            capture_output=True, text=True, env=os.environ.copy(),
+        )
+        if "NotFound" in res.stderr:
+            print(f"❌ Job {job_name} no longer exists.")
+            return False
         if _jsonpath("job", job_name, namespace, "{.status.succeeded}") == "1":
             print(f"✅ Job {job_name} succeeded.")
             return True

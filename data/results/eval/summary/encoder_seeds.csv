@@ -1,0 +1,10 @@
+collection,model_name,prediction_file,n_samples,ICD F1 Micro,ICD F1 Macro,ICD Precision Micro,ICD Recall Micro,ICD Precision Macro,ICD Recall Macro
+test-encoder-bioclinical-modernbert-base-balanced-bce,BioClinical ModernBERT-base balanced BCE,bioclinical_modernbert_base_balanced_bce_seed1_test_v4_preds.parquet,2184,25.53,8.14,18.29,42.26,6.45,16.12
+test-encoder-bioclinical-modernbert-base-balanced-bce,BioClinical ModernBERT-base balanced BCE,bioclinical_modernbert_base_balanced_bce_seed2_test_v4_preds.parquet,2184,26.89,8.16,24.76,29.42,7.82,11.44
+test-encoder-bioclinical-modernbert-base-balanced-bce,BioClinical ModernBERT-base balanced BCE,bioclinical_modernbert_base_balanced_bce_seed3_test_v4_preds.parquet,2184,26.86,8.24,21.23,36.57,6.68,13.82
+test-encoder-official-sproto-full-parameter-tuning,S-Proto full parameter tuning,official_sproto_full_parameter_tuning_seed1_test_v4_preds.parquet,2184,30.74,4.61,20.09,65.35,3.79,10.25
+test-encoder-official-sproto-full-parameter-tuning,S-Proto full parameter tuning,official_sproto_full_parameter_tuning_seed2_test_v4_preds.parquet,2184,29.15,4.3,18.65,66.7,3.4,10.57
+test-encoder-official-sproto-full-parameter-tuning,S-Proto full parameter tuning,official_sproto_full_parameter_tuning_seed3_test_v4_preds.parquet,2184,29.44,4.48,18.86,67.08,3.56,10.94
+test-encoder-pubmedbert-balanced-bce,PubMedBERT balanced BCE,pubmedbert_balanced_bce_seed1_test_v4_preds.parquet,2184,21.69,5.04,13.42,56.52,3.56,14.84
+test-encoder-pubmedbert-balanced-bce,PubMedBERT balanced BCE,pubmedbert_balanced_bce_seed2_test_v4_preds.parquet,2184,5.22,2.57,2.68,96.58,1.44,53.34
+test-encoder-pubmedbert-balanced-bce,PubMedBERT balanced BCE,pubmedbert_balanced_bce_seed3_test_v4_preds.parquet,2184,21.72,5.22,13.44,56.55,3.82,15.04

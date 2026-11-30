@@ -1,0 +1,9 @@
+Chief Complaint,n,Symptoms (DotProduct),Diagnoses (Recall@1),Diagnoses (Recall@3),ICD F1 Micro,ICD F1 Macro
+dyspnea,612,56.3,31.5,81.2,53.6,22.5
+abdominal pain,558,60.5,40.9,76.7,49.0,20.8
+chest pain,409,55.1,33.5,70.2,52.2,22.1
+back pain,244,78.5,28.7,63.5,45.6,21.7
+cough,195,53.9,36.4,80.5,48.4,21.6
+diarrhea,99,53.2,38.4,67.7,43.9,22.9
+headache,67,53.2,34.3,73.1,43.0,20.6
+All,2184,59.2,34.8,75.1,50.5,21.0

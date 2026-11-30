@@ -1,8 +1,8 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: tool-anon
-  namespace: merlin
+  name: tool-jan
+  namespace: clinibench
 spec:
   containers:
     - args:
@@ -15,25 +15,25 @@ spec:
       name: tool
       volumeMounts:
         - mountPath: /data
-          name: merlin-pvc
+          name: clinibench-pvc
         - mountPath: /merlin_ddx
           name: merlin-ddx-pvc
         - mountPath: /models
           name: model-volume
-        - name: checkpoint-volume
+        - name: checkpoints
           mountPath: /checkpoints
   volumes:
-    - name: merlin-pvc
+    - name: clinibench-pvc
       persistentVolumeClaim:
-        claimName: merlin-pvc
+        claimName: clinibench-pvc
     - name: merlin-ddx-pvc
       persistentVolumeClaim:
         claimName: merlin-ddx-ckpts-pvc
     - name: model-volume
       persistentVolumeClaim:
         claimName: model-volume
-    - name: checkpoint-volume
+    - name: checkpoints
       persistentVolumeClaim:
-        claimName: checkpoint-volume
+        claimName: checkpoints
 
 

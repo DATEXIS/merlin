@@ -12,8 +12,16 @@ data/embeddings/
 data/fine_tuning/
 data/datasets/
 data/results/gen_data/
+data/results/gen_logs/
 data/results/instructions/
-data/results/evaluation/
+data/results/datasets/
+data/results/eval/runs/
+data/results/eval/_state/
+data/results/eval/summary/*.pq
+data/annotation/
+data/physionet/
+data/qa/*.parquet
+data/qa/*.pq
 data/results/**/*_preds.parquet
 data/results/**/judge_table*
 *.tar.gz

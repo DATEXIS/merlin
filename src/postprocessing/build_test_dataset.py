@@ -26,15 +26,15 @@ def build_test_dataset(combined_path: str, output_path: str) -> pd.DataFrame:
 
     'val' is already folded into 'dev' upstream by combine_models, so the
     only splits present are 'dev' and 'test'. This is what scripts/
-    the dataset-upload step uploads as the 'test_dataset' wandb artifact,
+    wandb_upload_datasets.py uploads as the 'test_dataset' wandb artifact,
     and what *_config.yaml's eval-mode client loads via file_name:
     "test_dataset".
 
     Parameters
     ----------
-    combined_path: str
+    combined_path : str
         Path to combined.pq (output of merge_gen_data.combine_models).
-    output_path: str
+    output_path : str
         Destination path for the eval parquet file.
     """
     df = pd.read_parquet(combined_path, columns=TEST_DATASET_COLUMNS)

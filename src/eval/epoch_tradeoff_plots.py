@@ -10,7 +10,7 @@ Symptom Extraction" that selecting by ICD macro-F1 is not free.
 Rows, metrics and colors all come from src/eval/epoch_tradeoff_config.py --
 edit that file, not this one.
 
-Data source: data/eval_metrics_merlin-eval-1.4.csv (dev rows).
+Data source: data/results/eval/summary/eval_metrics_merlin-eval-1.4.csv (dev rows).
 
 Run as `python -m src.eval.epoch_tradeoff_plots` from repo root.
 """
@@ -25,8 +25,8 @@ from src.eval.epoch_tradeoff_config import (
 )
 
 REPO = Path(__file__).resolve().parents[2]
-IN_CSV = REPO / "data" / "eval_metrics_merlin-eval-1.4.csv"
-OUT_DIRS = [REPO / "figures" / "main"]
+IN_CSV = REPO / "data" / "results" / "eval" / "summary" / "eval_metrics_merlin-eval-1.4.csv"
+OUT_DIRS = [REPO / "paper" / "figures" / "main"]
 
 
 def load_sweeps(in_csv: Path = IN_CSV) -> dict:

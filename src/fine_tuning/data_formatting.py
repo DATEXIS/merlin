@@ -1,4 +1,4 @@
-"""Data formatting for MERLIN-DDX SFT.
+"""Data formatting for MeRLIn-DDx SFT.
 
 We render each example to a single ``text`` column with a plain ChatML template
 (what Unsloth's SFTTrainer expects). Assistant-only loss is applied afterwards by
@@ -54,7 +54,7 @@ def to_text(batch, tokenizer):
     all) only when the whole dataset has no ``Thinking`` column (e.g. the
     MIMIC no-reasoning ablation: note -> ICD directly).
 
-    Per-row "mimic-style / trace dropped" fallback rows in the mixed MERLIN
+    Per-row "mimic-style / trace dropped" fallback rows in the mixed MeRLIn
     datasets (built by build_instructions.py) carry ``Thinking = ""``
     (empty string, not None) and render as an empty ``<think>\n\n</think>``
     block followed by the answer — Qwen3's native non-thinking convention.
@@ -103,7 +103,7 @@ def load_sft_data_splits(args, tokenizer):
     - eval_text_dict: {"dev": ds, "val": ds} for per-split eval loss.
 
     Downstream task metrics are computed separately by the post-hoc
-    checkpoint-eval orchestrator (scripts/eval_checkpoints.py).
+    checkpoint-eval orchestrator (scripts/eval/eval_checkpoints.py).
     """
     dataset = load_from_disk(args.dataset_path)
     _assert_clean_thinking(dataset)

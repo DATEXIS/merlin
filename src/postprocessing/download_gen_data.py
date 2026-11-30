@@ -6,7 +6,7 @@ from pathlib import Path
 
 import wandb
 
-ENTITY = "anon-entity"
+ENTITY = "datexis-phd"
 PROJECT = "merlin-generation"
 
 MODELS = [

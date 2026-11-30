@@ -6,6 +6,11 @@ metadata:
   namespace: {{ cfg.namespace }}
 spec:
   template:
+    metadata:
+      labels:
+        # The client barely uses its GPU (all generation happens on the vLLM
+        # server), so the cluster's idle-GPU cleaner would kill it after 4h.
+        gpu-cleaner: allow-gpu-idle
     spec:
       containers:
         - name: vllm-client
@@ -67,21 +72,10 @@ spec:
           volumeMounts:
             - name: model-volume
               mountPath: /models
-            - name: checkpoint-volume
-              mountPath: /checkpoints
       volumes:
         - name: model-volume
           persistentVolumeClaim:
             claimName: model-volume
-            {% if cfg.namespace == 'merlin'%}
-        - name: checkpoint-volume
-          persistentVolumeClaim:
-            claimName: checkpoint-volume
-            {% else %}
-        - name: checkpoint-volume
-          persistentVolumeClaim:
-            claimName: checkpoints-volume
-            {% endif %}
       imagePullSecrets:
         - name: private-registry-auth
       {% if cfg.Hardware.client_gpu is not string and cfg.Hardware.client_gpu is iterable %}
