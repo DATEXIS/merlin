@@ -4,21 +4,21 @@ count (y, log scale), shaded by which codes account for the top N% vs. the
 remaining long tail of samples. Reproduces the reference figure a colleague
 printed from the paper (merlin_icd_3digit_longtail.pdf).
 
-Source: a single-model eval.pq under data/results/evaluation/ (one row per
+Source: a single-model eval .pq under data/results/eval/runs/ (one row per
 hadm_id -- one admission = one sample -- so no de-duplication is needed
 beyond picking one eval file: ICD_CODES is a property of the dataset, not of
 the model/checkpoint that happened to produce that particular eval run).
-Non-"mimic" eval filenames are the MERLIN dataset.
+Non-"mimic" eval filenames are the Merlin dataset.
 
 Note: the printed reference shows ~1200 unique 3-digit codes; the default
 input here (a single 917-admission dev-split eval) only has ~650. If the
 printout used the full train+dev+test set, point `input` at a source that
 covers all splits and the code count should scale up accordingly.
 
-Config: the ICD_LONGTAIL dict at the top of scripts/dataset_analyses.py
+Config: the ICD_LONGTAIL dict at the top of scripts/analysis/dataset_analyses.py
 (input pq, digit truncation, split fraction, colors) -- edit it there and
 run:
-    python scripts/dataset_analyses.py
+    python scripts/analysis/dataset_analyses.py
 This module also runs standalone with its own built-in DEFAULTS below via
 `python -m src.eval.dataset_analyses.icd_longtail` (run from the repo root,
 or with PYTHONPATH=. set).
@@ -35,17 +35,17 @@ from matplotlib.patches import Patch
 REPO = Path(__file__).resolve().parents[3]  # src/eval/dataset_analyses/this_file.py -> repo root
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
-from src.eval.colors import BLUE, YELLOW, tint
+from paper.colors import BLUE, YELLOW, tint
 
-OUT_ROOT = REPO / "figures" / "dataset_analyses"
+OUT_ROOT = REPO / "paper" / "figures" / "dataset_analyses"
 DEFAULT_INPUT = REPO / (
-    "data/results/evaluation/1_4/eval_results_8b-full-icd2-e1/"
+    "data/results/eval/runs/1_4/eval_results_8b-full-icd2-e1/"
     "eval_results_8b-full-icd2-e1.pq"
 )
 
 # Merged over by `cfg` in run() -- edit here, or override per-key via the
-# ICD_LONGTAIL dict in scripts/dataset_analyses.py. Colors come from the
-# house palette, tinted toward white since the
+# ICD_LONGTAIL dict in scripts/analysis/dataset_analyses.py. Colors come from the
+# university brand palette (paper/colors.py), tinted toward white since the
 # brand colors are quite strong at full intensity for a dense bar plot.
 DEFAULTS = {
     "input": str(DEFAULT_INPUT),
@@ -81,7 +81,7 @@ def plot_longtail(counts: pd.Series, split_fraction: float = 0.8,
     colors = [majority_color if r <= cutoff_rank else tail_color for r in ranks]
 
     # Sized to match the ~3.5-3.8in-per-panel / ~9-10pt-label convention used
-    # by the other paper figures (ablation_plots, etc.) --
+    # by the other paper figures (main_figure_plots, ablation_plots, etc.) --
     # this figure now renders at roughly half a table* width in the appendix
     # (paired with table_longtail), not a full 8in-wide standalone figure, so
     # a canvas sized for the latter left its labels reading as too small.
@@ -111,7 +111,7 @@ def plot_longtail(counts: pd.Series, split_fraction: float = 0.8,
 
 def run(cfg: dict = None, out_root=None):
     """Programmatic entry point -- merges `cfg` over DEFAULTS, loads the ICD
-    counts, and writes the figure. Called by scripts/dataset_analyses.py."""
+    counts, and writes the figure. Called by scripts/analysis/dataset_analyses.py."""
     merged = dict(DEFAULTS)
     if cfg:
         merged.update({k: v for k, v in cfg.items() if v is not None})

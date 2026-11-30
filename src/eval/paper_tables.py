@@ -3,34 +3,35 @@
 
     python -m src.eval.paper_tables
 
-Writes into tables/:
-    table_main.tex held-out test split, mean +- std over eval seeds
-    table_ablation.tex 8B data-construction ablation (dev split)
-    table_qa.tex deterministic ICD error decomposition (test split)
+Writes into paper/tables/:
+    table_main.tex      held-out test split, mean +- std over eval seeds
+    table_ablation.tex  8B data-construction ablation (dev split)
+    table_qa.tex        deterministic ICD error decomposition (test split)
 
 Why generate rather than hand-write: the v1 tables were typed by hand and
 drifted from the CSVs twice (the thrfulldrop relabel and the seed-43/44
-sweep both changed numbers that stayed stale in the.tex). Everything here
+sweep both changed numbers that stayed stale in the .tex). Everything here
 reads the same files the figures read, so a table can no longer disagree
 with a plot.
 
 Sources
 -------
-data/eval_metrics_merlin-eval-1.4.csv
+data/results/eval/summary/eval_metrics_merlin-eval-1.4.csv
     the union of every eval collection, including ones that never made it
     into checkpoint_metrics.csv (the seed-43/44 reruns whose doubled
     `-seed{N}-seed{N}` suffix misses FAMILY_RE, and the one-off label-only
     and external-model test evals). Row key is the collection name.
-data/results/evaluation/results_dev.csv + checkpoint_best_epochs.csv
+data/results/eval/summary/results_dev.csv + checkpoint_best_epochs.csv
     the 8B dataset ablation at each variant's dev-selected best epoch.
 data/qa/deterministic_rates.csv
-    scripts/qa_deterministic.py output.
+    scripts/qa/qa_deterministic.py output; no LLM judge is used any more.
 
 Seeds: rows whose collection differs only by a `-seed43`/`-seed44` suffix
 are averaged and reported as mean +- sample std. These are EVAL repeats of
 one trained checkpoint, so they capture decoding/verifier stochasticity but
-NOT training-seed variance -- the separate 3-training-seed run is reported
-in robustness_summary.csv and must be labelled differently in the text.
+NOT training-seed variance. Exception: the two 8B fine-tuned rows of the
+main table average the three *training* seeds (TRAINING_SEEDS_8B, the same
+runs as robustness_summary.csv) and carry a $^\ast$ marker the caption explains.
 """
 import re
 from pathlib import Path
@@ -39,11 +40,11 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-EVAL_CSV = REPO_ROOT / "data" / "eval_metrics_merlin-eval-1.4.csv"
-DEV_CSV = REPO_ROOT / "data" / "results" / "evaluation" / "results_dev.csv"
-BEST_EPOCHS_CSV = REPO_ROOT / "data" / "results" / "evaluation" / "checkpoint_best_epochs.csv"
+EVAL_CSV = REPO_ROOT / "data" / "results" / "eval" / "summary" / "eval_metrics_merlin-eval-1.4.csv"
+DEV_CSV = REPO_ROOT / "data" / "results" / "eval" / "summary" / "results_dev.csv"
+BEST_EPOCHS_CSV = REPO_ROOT / "data" / "results" / "eval" / "summary" / "checkpoint_best_epochs.csv"
 QA_CSV = REPO_ROOT / "data" / "qa" / "deterministic_rates.csv"
-OUT_DIR = REPO_ROOT / "tables"
+OUT_DIR = REPO_ROOT / "paper" / "tables"
 
 SEED_SUFFIX = re.compile(r"-seed4[34]")
 
@@ -62,7 +63,7 @@ def _load_eval() -> pd.DataFrame:
 
 # Placeholder printed in the +- slot of a row that still has only one eval
 # seed, so a pending rerun is visible in the typeset table rather than
-# silently absent ("placeholders for pending externals").
+# silently absent (2026-07-24: "placeholders for pending externals").
 PENDING_STD = "{\\scriptsize\\textcolor{gray}{$\\pm$--}}"
 
 
@@ -86,27 +87,52 @@ def _cell_mean(sub: pd.DataFrame, metric: str) -> float:
     return float(v.mean()) if not v.empty else float("nan")
 
 
-def _fmt(v: float, digits: int = 1, bold: bool = False) -> str:
+def _fmt(v: float, digits: int = 1, bold: bool = False, underline: bool = False) -> str:
     s = f"{v:.{digits}f}"
-    return f"$\\mathbf{{{s}}}$" if bold else f"${s}$"
+    if bold:
+        return f"$\\mathbf{{{s}}}$"
+    return f"\\underline{{${s}$}}" if underline else f"${s}$"
+
+
+def _top_two(values) -> tuple[float, float]:
+    """Best and second-best value of a column. Second best is the largest value
+    strictly below the best, so a row tied with the winner is not underlined."""
+    vals = [v for v in values if not np.isnan(v)]
+    best = max(vals)
+    below = [v for v in vals if not np.isclose(v, best)]
+    return best, (max(below) if below else float("nan"))
+
+
+def _main_cell(sub: pd.DataFrame, metric: str, best: float, second: float, digits: int = 1) -> str:
+    """Table 1 cell in the paper's format: $m$\\sd{s}, bold for the column best,
+    underline for the second best. \\sd is defined in paper/latex/main.tex."""
+    v = sub[metric].dropna()
+    if v.empty:
+        return "--"
+    m = float(v.mean())
+    num = _fmt(m, digits, bold=np.isclose(m, best), underline=np.isclose(m, second))
+    if len(v) == 1:
+        return num + PENDING_STD
+    return f"{num}\\sd{{{v.std(ddof=1):.{digits}f}}}"
 
 
 # --------------------------------------------------------------------------
 # Table 1 -- main results
 # --------------------------------------------------------------------------
-# Diagnoses Recall@1 is in the main table.
+# Diagnoses Recall@1 RESTORED to the main table (2026-07-28), reversing
+# the 2026-07-24 decision to drop it. It is the pipeline's curation gate, so
 # hiding it looks like hiding the 32B rank-1 regression; the paper now reports
 # it and discusses the regression directly in "Diagnosis Ranking".
 #
-# JSON Valid dropped, ICD Recall/Precision Macro added:
+# JSON Valid dropped, ICD Recall/Precision Macro added (2026-07-27):
 # decomposes the existing F1 Macro column into its components, mirroring how
 # F1 Micro already sits next to F1 Macro -- deliberately macro, not micro,
 # Recall/Precision, since macro is the paper's stated primary metric
-# throughout (see analyses-table-redesign memory). JSON validity moved out of
+# throughout. JSON validity moved out of
 # the headline table; it is still discussed in prose where it matters (the
 # 14B epoch trade-off).
 #
-# NormDot (DotProduct) is not in the main table (
+# NormDot (DotProduct) REMOVED from the main table (2026-07-30, reviewer
 # feedback for v3): the paper itself argues that NormDot scores agreement
 # with a disease-level symptom prototype rather than per-note extraction
 # accuracy, so presenting it as one of three evaluated tasks and then
@@ -115,6 +141,19 @@ def _fmt(v: float, digits: int = 1, bold: bool = False) -> str:
 # acceptance gate; its NormDot numbers move to the appendix diagnostic
 # table (table_symptom_body.tex) where they document the gate rather than
 # claim an evaluation result.
+# 8B is the one size where both arms were retrained under seeds 43/44, so its
+# fine-tuned rows report those three training seeds (one eval each) instead of
+# eval repeats of the seed-42 checkpoint (2026-11-24). Naming trap: the
+# retrained label-only runs carry `-full-` (test-8b-full-mimic-icd2-seed43...);
+# test-8b-mimic-icd2-seed43... are eval repeats. Shared with
+# src/eval/main_figure_plots_macro.py so Figure 1 matches.
+TRAINING_SEEDS_8B = {
+    "label_only": ["test-8b-mimic-icd2-e4", "test-8b-full-mimic-icd2-seed43-e4-seed43",
+                   "test-8b-full-mimic-icd2-seed44-e4-seed44"],
+    "merlin": ["test-8b-full-e3", "8b-full-thrfull-icd2-seed43-e3-seed43",
+               "8b-full-thrfull-icd2-seed44-e3-seed44"],
+}
+
 MAIN_METRICS = [
     ("V2 Recall@1", 1),
     ("V2 Recall@3", 1),
@@ -126,7 +165,7 @@ MAIN_METRICS = [
 
 # (latex row label, collection group, kind)
 #
-# Encoder row is in the main table. BioClinical
+# Encoder row promoted into the main table (2026-07-29). BioClinical
 # ModernBERT's macro-F1 moved 4.3 -> 8.2 on the reseeded run, which makes it a
 # real baseline rather than the collapsed one the appendix used to describe --
 # and encoder classifiers are the incumbent method for this task (we align the
@@ -141,12 +180,12 @@ MAIN_METRICS = [
 # map notes into a fixed label space without exposing intermediate reasoning,
 # and three empty cells show it rather than assert it.
 #
-# Note: the encoder predictions sat on a DIFFERENT
+# RESOLVED (2026-07-29): the encoder predictions used to sit on a DIFFERENT
 # test split -- 2,350 admissions, only 441 shared with the 2,184-case MERLIN
-# test split, and 1,639 of them were MERLIN *train* admissions. We supplied a
-# corrected export (data/results/encoder_results_29_07, hadm_ids verified 1:1
-# against data/results/test_dataset.pq's test split) and
-# data/results/encoder_results/ + results_test.csv were regenerated from it
+# test split, and 1,639 of them were MERLIN *train* admissions. A
+# corrected export (data/results/eval/runs/encoder (the 29_07 export), hadm_ids verified 1:1
+# against data/results/datasets/test_dataset.pq's test split) and
+# data/results/eval/runs/encoder/ + results_test.csv were regenerated from it
 # the same day. BioClinical ModernBERT is still the best-macro-F1 encoder
 # (8.2, was 9.1 on the wrong split) so the row choice above is unchanged, but
 # S-Proto's micro-F1 moved from worst (16.2) to best (29.8) of the three --
@@ -156,22 +195,28 @@ MAIN_ROWS = [
     ("MedGemma-27B", "test-medgemma-27b-it", "plain"),
     ("Llama-3.3-70B-Instruct", "test-llama-3-70b-instruct", "plain"),
     ("Baichuan-M2-32B", "test-baichuan-m2-32b", "plain"),
-    ("\\emph{Qwen3 base vs.\\ $+$\\,\\merlinshort{} (separately trained checkpoints)}", None, "section"),
+    ("\\emph{Qwen3 base and fine-tuned}", None, "section"),
+    # Label-only controls at every size (0.6B/14B/32B added 2026-11-14, ARR
+    # camera-ready): seed-42 checkpoint at its dev-selected epoch + eval
+    # seeds 43/44, same as every other row here.
     ("Qwen3-0.6B", "test-06b-base", "plain"),
+    ("\\quad$+$\\,label-only$^{\\dagger}$", "test-06b-mimic-icd2-e4", "plain"),
     ("\\quad$+$\\,\\merlinshort{}", "test-06b-full-e4", "ft"),
     ("Qwen3-8B", "test-8b-base", "plain"),
-    ("\\quad$+$\\,label-only (no traces)$^{\\dagger}$", "test-8b-mimic-icd2-e4", "plain"),
-    ("\\quad$+$\\,\\merlinshort{}", "test-8b-full-e3", "ft"),
+    ("\\quad$+$\\,label-only$^{\\dagger\\ast}$", TRAINING_SEEDS_8B["label_only"], "plain"),
+    ("\\quad$+$\\,\\merlinshort{}$^{\\ast}$", TRAINING_SEEDS_8B["merlin"], "ft"),
     ("Qwen3-14B", "test-14b-base", "plain"),
+    ("\\quad$+$\\,label-only$^{\\dagger}$", "test-14b-mimic-icd2-e2", "plain"),
     ("\\quad$+$\\,\\merlinshort{}", "test-14b-full-e3", "ft"),
     ("Qwen3-32B", "test-32b-base", "plain"),
+    ("\\quad$+$\\,label-only$^{\\dagger}$", "test-32b-mimic-icd2-e2", "plain"),
     ("\\quad$+$\\,\\merlinshort{}", "test-32b-full-e3", "ft"),
     ("\\emph{Encoder classifier}", None, "section"),
     ("BioClin.\\ ModernBERT$^{\\ddagger}$",
      "test-encoder-bioclinical-modernbert-base-balanced-bce", "plain"),
 ]
 
-ENCODER_SEEDS_CSV = REPO_ROOT / "data" / "results" / "evaluation" / "encoder_seeds.csv"
+ENCODER_SEEDS_CSV = REPO_ROOT / "data" / "results" / "eval" / "summary" / "encoder_seeds.csv"
 
 
 def _load_encoder_seeds() -> pd.DataFrame:
@@ -194,6 +239,16 @@ def _load_encoder_seeds() -> pd.DataFrame:
     return df
 
 
+def _main_row(df: pd.DataFrame, group) -> pd.DataFrame:
+    """A MAIN_ROWS group is either a collection group (seed-42 run + eval repeats)
+    or an explicit list of collections (the 8B training seeds)."""
+    if isinstance(group, list):
+        sub = df[df["collection"].isin(group)]
+        assert len(sub) == len(group), f"missing training-seed rows: {set(group) - set(sub['collection'])}"
+        return sub
+    return df[df["group"] == group]
+
+
 def table_main(df: pd.DataFrame) -> str:
     # Encoder rows live in their own per-seed CSV (see _load_encoder_seeds);
     # fold them in here only, so the LoRA table is untouched.
@@ -205,17 +260,17 @@ def table_main(df: pd.DataFrame) -> str:
     # baselines included), since the table's whole point is that a
     # fine-tuned small model can beat the untuned baselines outright; the
     # column winner happens to always be a Qwen3+MERLIN row in practice.
-    subs = {group: df[df["group"] == group] for _, group, kind in MAIN_ROWS if kind != "section"}
-    best_val = {m: max((_cell_mean(sub, m) for sub in subs.values()), default=float("nan"))
-                for m, _ in MAIN_METRICS}
+    subs = [_main_row(df, group) for _, group, kind in MAIN_ROWS if kind != "section"]
+    top = {m: _top_two([_cell_mean(sub, m) for sub in subs]) for m, _ in MAIN_METRICS}
 
     lines = [
         "% GENERATED by src/eval/paper_tables.py -- do not edit by hand.",
         "\\begin{table*}[t]",
         "\\centering",
         "\\small",
-        "\\setlength{\\tabcolsep}{5pt}",
-        "\\begin{tabular}{lcccccc}",
+        "\\setlength{\\tabcolsep}{6pt}",
+        "\\renewcommand{\\arraystretch}{1.1}",
+        "\\begin{tabular}{l cc @{\\hskip 18pt} cccc}",
         "\\toprule",
         " & \\multicolumn{2}{c}{\\textbf{Diagnosis ranking}} & "
         "\\multicolumn{4}{c}{\\textbf{ICD codes}} \\\\",
@@ -226,13 +281,20 @@ def table_main(df: pd.DataFrame) -> str:
         "\\midrule",
     ]
     n_col = len(MAIN_METRICS) + 1
+    first_section, first_in_section = True, True
     for label, group, kind in MAIN_ROWS:
         if kind == "section":
-            lines.append(f"\\multicolumn{{{n_col}}}{{l}}{{{label}}}\\\\")
+            if not first_section:
+                lines.append("\\addlinespace[4pt]")
+            lines.append(f"\\multicolumn{{{n_col}}}{{@{{}}l}}{{{label}}}\\\\")
+            first_section, first_in_section = False, True
             continue
-        sub = df[df["group"] == group]
-        cells = [_cell(sub, m, d, bold=np.isclose(_cell_mean(sub, m), best_val[m]))
-                 for m, d in MAIN_METRICS]
+        # A small gap before each Qwen3 size group (rows not starting with \\quad).
+        if not label.startswith("\\quad") and not first_in_section and label.startswith("Qwen3"):
+            lines.append("\\addlinespace[2pt]")
+        first_in_section = False
+        sub = _main_row(df, group)
+        cells = [_main_cell(sub, m, *top[m], d) for m, d in MAIN_METRICS]
         lines.append(f"{label} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     return "\n".join(lines)
@@ -250,10 +312,10 @@ ABLATION_ROWS = [
     ("\\quad all traces", "replace", "$^{\\ast}$"),
     ("\\quad all traces $+$ ICD$\\times$2", "icd2", ""),
     ("\\emph{Reasoning traces, verifier-filtered}", "section", None),
-    ("\\quad $\\geq$ ½ thresholds", "thrhalf", ""),
-    ("\\quad $\\geq$ thresholds", "thrfull", ""),
-    ("\\quad $\\geq$ thresholds, drop not fallback", "thrfulldrop", ""),
-    ("\\quad $\\geq$ thresholds $+$ ICD$\\times$2 (\\merlinshort{})", "thrfull-icd2", ""),
+    ("\\quad $\\geq\\tfrac{1}{2}$ thresholds", "thrhalf", ""),
+    ("\\quad $\\geq$\\,thresholds", "thrfull", ""),
+    ("\\quad $\\geq$\\,thresholds, drop not fallback", "thrfulldrop", ""),
+    ("\\quad $\\geq$\\,thresholds $+$ ICD$\\times$2 (\\merlinshort{})", "thrfull-icd2", ""),
 ]
 ABLATION_METRICS = ["DotProduct", "V2 Recall@1", "V2 Recall@3", "ICD F1 Micro", "ICD F1 Macro"]
 
@@ -314,7 +376,7 @@ def table_ablation() -> str:
 
 # --------------------------------------------------------------------------
 # Table 3 -- deterministic ICD error decomposition, merged with the
-# head/body/tail frequency-stratum F1 (put the long-tail
+# head/body/tail frequency-stratum F1 (2026-07-24: put the long-tail
 # numbers in the same table as the error decomposition rather than a
 # separate one -- both are "where the ICD gain comes from" cuts of the same
 # base-vs-full comparison, at the same four sizes, so they share a row
@@ -322,10 +384,10 @@ def table_ablation() -> str:
 # into longtail_strata.csv via LONGTAIL_SIZE.
 # --------------------------------------------------------------------------
 QA_ROWS = [("0.6B", "06b"), ("8B", "8b"), ("14B", "14b"), ("32B", "32b")]
-# Redesigned (analyses-table redesign): JSON is out everywhere
+# Redesigned 2026-07-27 : JSON is out everywhere
 # and the old missed_X% columns (lower-is-better, sitting next to everything
 # else higher-is-better) are replaced by real class-conditional F1 for
-# history/medication/chronic (scripts/qa_deterministic.py::score_model) and a
+# history/medication/chronic (scripts/qa/qa_deterministic.py::score_model) and a
 # recall-only Primary column (missed_primary has no meaningful F1 -- see the
 # docstring there). Head/Body/Tail are unchanged. Full F1$_{mac}$ (full,
 # untruncated ICD code, macro over the whole label space -- scripts/
@@ -336,11 +398,15 @@ QA_ROWS = [("0.6B", "06b"), ("8B", "8b"), ("14B", "14b"), ("32B", "32b")]
 # stays under 4% even for 32B+FT, vs. 26.6 micro).
 QA_METRICS = [("recall_primary", "Primary"), ("f1_history", "Hist.\\ F1"),
               ("f1_medication", "Med.\\ F1"), ("f1_chronic", "Chron.\\ F1")]
-LONGTAIL_CSV = REPO_ROOT / "data" / "results" / "evaluation" / "longtail_strata.csv"
+LONGTAIL_CSV = REPO_ROOT / "data" / "results" / "eval" / "summary" / "longtail_strata.csv"
 # QA_ROWS labels ("0.6B") already match longtail_strata.csv's model_size
 # column directly -- no remapping needed, unlike the qa_key ("06b").
 LONGTAIL_STRATA = ["head", "body", "tail"]
 FULL_CODE_CSV = REPO_ROOT / "data" / "qa" / "full_code_by_granularity.csv"
+
+
+# Row order within each size; keys match the mode/variant names in all three CSVs.
+QA_MODES = {"base": "base", "label": "$+$\\,label-only$^{\\dagger}$", "full": "$+$\\,\\merlinshort{}"}
 
 
 def table_qa() -> str:
@@ -348,22 +414,20 @@ def table_qa() -> str:
     lt = pd.read_csv(LONGTAIL_CSV).set_index(["model_size", "mode", "stratum"])
     fc = pd.read_csv(FULL_CODE_CSV).set_index(["size", "variant", "granularity", "metric_type"])
 
-    # Gather every (size, mode) row's values first so the best value per
-    # column can be found across the whole table -- in this table the 32B
-    # +MERLIN row happens to win every column (Analysis \S\ref{sec:longtail}
-    # reports the gain growing with scale), so this ends up bolding that one
-    # row throughout rather than scattering winners across sizes.
+    # Gather every (size, mode) row's values first so the best and second-best
+    # value per column can be found across the whole table. Label-only rows
+    # (Table 1's dagger control, added 2026-11-24) sit between base and MERLIN.
     col_keys = [m for m, _ in QA_METRICS] + LONGTAIL_STRATA + ["full_f1"]
     row_values = {}
     for label, key in QA_ROWS:
-        for mode in ("base", "full"):
+        for mode in QA_MODES:
             row = qa.loc[f"{key}_{mode}"]
             vals = {m: row[m] for m, _ in QA_METRICS}
             for s in LONGTAIL_STRATA:
                 vals[s] = lt.loc[(label, mode, s), "f1"]
             vals["full_f1"] = fc.loc[(key, mode, "full", "macro"), "f1"] * 100
             row_values[(label, mode)] = vals
-    best_val = {c: max(v[c] for v in row_values.values()) for c in col_keys}
+    top = {c: _top_two([v[c] for v in row_values.values()]) for c in col_keys}
 
     lines = [
         "% GENERATED by src/eval/paper_tables.py -- do not edit by hand.",
@@ -371,7 +435,10 @@ def table_qa() -> str:
         "\\centering",
         "\\small",
         "\\setlength{\\tabcolsep}{3.2pt}",
-        "\\begin{tabular}{ll" + "c" * len(QA_METRICS) + "c" * len(LONGTAIL_STRATA) + "c}",
+        "\\renewcommand{\\arraystretch}{1.1}",
+        # Equal fixed widths for the strata: otherwise the spanning header is wider than
+        # its three columns and LaTeX hands all the excess to Tail.
+        "\\begin{tabular}{ll" + "c" * len(QA_METRICS) + "w{c}{2.8em}" * len(LONGTAIL_STRATA) + "c}",
         "\\toprule",
         " & & \\multicolumn{4}{c}{\\textbf{Recall / F1 by code class (\\%)}} & "
         "\\multicolumn{3}{c}{\\textbf{F1 by train.\\ frequency}} & \\textbf{Full code} \\\\",
@@ -382,13 +449,12 @@ def table_qa() -> str:
         "\\midrule",
     ]
     for label, key in QA_ROWS:
-        for i, (mode, mode_label) in enumerate((("base", "base"), ("full", "$+$\\,\\merlinshort{}"))):
+        for i, mode in enumerate(QA_MODES):
             vals = row_values[(label, mode)]
-            cells = [_fmt(vals[m], 1, np.isclose(vals[m], best_val[m])) for m, _ in QA_METRICS]
-            cells += [_fmt(vals[s], 1, np.isclose(vals[s], best_val[s])) for s in LONGTAIL_STRATA]
-            cells.append(_fmt(vals["full_f1"], 1, np.isclose(vals["full_f1"], best_val["full_f1"])))
-            first = f"\\multirow{{2}}{{*}}{{{label}}}" if i == 0 else ""
-            lines.append(f"{first} & {mode_label} & " + " & ".join(cells) + " \\\\")
+            mark = lambda c: dict(bold=np.isclose(vals[c], top[c][0]), underline=np.isclose(vals[c], top[c][1]))
+            cells = [_fmt(vals[c], 1, **mark(c)) for c in col_keys]
+            first = f"\\multirow{{{len(QA_MODES)}}}{{*}}{{{label}}}" if i == 0 else ""
+            lines.append(f"{first} & {QA_MODES[mode]} & " + " & ".join(cells) + " \\\\")
         if key != "32b":
             lines.append("\\addlinespace[2pt]")
     lines += ["\\bottomrule", "\\end{tabular}"]
@@ -414,8 +480,9 @@ LORA_ROWS = [
 ]
 
 
-# ICD Recall/Precision Macro added: so this appendix table
+# ICD Recall/Precision Macro added 2026-07-28 so this appendix table
 # carries the same ICD block as the main table. Seed-42 values for these two
+# columns came from src/eval/backfill_eval_metrics_pr.py.
 LORA_METRICS = ("DotProduct", "V2 Recall@1", "V2 Recall@3",
                 "ICD F1 Micro", "ICD F1 Macro",
                 "ICD Recall Macro", "ICD Precision Macro")
@@ -462,7 +529,7 @@ def table_lora(df: pd.DataFrame) -> str:
 # --------------------------------------------------------------------------
 # Appendix -- symptom-extraction diagnostic (NormDot)
 # --------------------------------------------------------------------------
-# This is deliberately a
+# Added 2026-07-30 when NormDot left the main table. This is deliberately a
 # one-metric table in the appendix rather than a column in Table 2: NormDot
 # scores agreement with a disease-level symptom prototype, so it documents
 # the pipeline's first acceptance gate and nothing is claimed about
@@ -488,6 +555,10 @@ def table_symptom(df: pd.DataFrame) -> str:
         if kind == "section":
             pending_section = label
             continue
+        # The symptom diagnostic stays on the seed-42 checkpoint's eval repeats at
+        # every size; only Table 1 switches 8B to training seeds.
+        if isinstance(group, list):
+            group = group[0]
         sub = df[df["group"] == group]
         cell = _cell(sub, "DotProduct", 1)
         if cell == "--":
@@ -496,7 +567,8 @@ def table_symptom(df: pd.DataFrame) -> str:
             lines.append(f"\\multicolumn{{2}}{{l}}{{{pending_section}}}\\\\")
             pending_section = None
         # Footnote markers belong to Table 2's caption, not this one.
-        label = label.replace("$^{\\dagger}$", "").replace("$^{\\ddagger}$", "")
+        label = (label.replace("$^{\\dagger\\ast}$", "").replace("$^{\\ast}$", "")
+                 .replace("$^{\\dagger}$", "").replace("$^{\\ddagger}$", ""))
         lines.append(f"{label} & {cell} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     return "\n".join(lines)

@@ -192,7 +192,7 @@ def build_mimic_instructions(
 ) -> pd.DataFrame:
     """
     Build the full-stage MIMIC instruction dataset: one row per (patient x
-    verifier step), V1-V4, covering the SAME patients as MERLIN -- but with
+    verifier step), V1-V4, covering the SAME patients as MeRLIn -- but with
     MIMIC-style DIRECT prompts (EXTRACT/DIAGNOSE_MIMIC/RERANK_MIMIC/ICD_MIMIC)
     that skip the reasoning-chain scaffolding (no conditioning on a prior
     stage's prediction), and pure ground-truth outputs with no reasoning trace
@@ -204,11 +204,11 @@ def build_mimic_instructions(
 
     Parameters
     ----------
-    combined_path: str
+    combined_path : str
         Path to combined.pq (output of merge_gen_data.combine_models).
-    output_path: str
+    output_path : str
         Destination path for the instruction parquet file.
-    duplicate_verifiers: tuple[int, ...]
+    duplicate_verifiers : tuple[int, ...]
         Verifier steps to emit twice per patient (e.g. (4,) for icd_2x-style
         oversampling of the ICD-prediction step).
     """

@@ -31,7 +31,7 @@ from src.eval.generation_plots_config import (
 )
 
 REPO = Path(__file__).resolve().parents[2]
-OUT_DIRS = [REPO / "figures" / "main"]
+OUT_DIRS = [REPO / "paper" / "figures" / "main"]
 
 
 def plot_generation_dynamics():

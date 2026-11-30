@@ -2,16 +2,16 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: vllm-client-qwen32b-sft
-  namespace: merlin
+  namespace: clinibench
 spec:
   template:
     spec:
       containers:
         - name: vllm-client-gemma
-          image: registry.example.com/anon/vllm_client:latest
+          image: registry.datexis.com/jfrick/vllm_client:latest
           command: ["python3", "/app/entrypoint.py",
                     '--server_name=vllm-server-gemma',
-# '--namespace=merlin',
+#                    '--namespace=clinibench',
                     '--num_choices=30',
                     '--num_samples=63', # Will be used as tag, Currently up to 10 / 63 / 1411
                     '--concurrency=1',
@@ -41,12 +41,12 @@ spec:
               cpu: "1"
               nvidia.com/gpu: "1"
           volumeMounts:
-            - name: checkpoint-volume
+            - name: checkpoints
               mountPath: /checkpoints
       volumes:
-        - name: checkpoint-volume
+        - name: checkpoints
           persistentVolumeClaim:
-            claimName: checkpoint-volume
+            claimName: checkpoints
       imagePullSecrets:
         - name: private-registry-auth
       nodeSelector:

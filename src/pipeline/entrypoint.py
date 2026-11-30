@@ -17,7 +17,7 @@ if __name__ == "__main__":
     parser.add_argument("--data_dir", type=str, default='data', help="path to pvc storage")
     parser.add_argument("--file_name", type=str, default='patients_3055')
     parser.add_argument("--server_name", type=str, default='vllm-server')
-    parser.add_argument("--namespace", type=str, default='anon')
+    parser.add_argument("--namespace", type=str, default='jfrick')
     parser.add_argument("--chief_complaint", type=str, default='abdominal_pain')
     parser.add_argument("--device", type=str, default='cuda')
     parser.add_argument("--concurrency", type=int, default=10)
