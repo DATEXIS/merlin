@@ -230,11 +230,21 @@ in the code tag them `ARR R<n> W<n>`.
 | :--- | :--- | :--- | :--- |
 | Case-matched label-only controls at 0.6B, 14B, 32B (8B existed). Same recipe, only `dataset_path` differs. | `run_plan.yaml`: `ft-qwen3-06b-full-mimic-2icd-v1-4`, `ft-14b-full-fsdp-mimic-2icd-v1-4`, `ft-32b-full-fsdp-mimic-2icd-v1-4`; `k8s/watch_ft_{qwen3_06b,14b,32b}_*_mimic_2icd.yaml` | `eval_metrics_merlin-eval-1.4.csv` rows `test-{06b,14b,32b}-mimic-icd2-e*` | Table 1, Figure 1 |
 | Label-only control retrained under seeds 43/44 at 8B, so both 8B arms have three training seeds. | `run_plan.yaml`: `ft-8b-full-mimic-2icd-seed{43,44}-v1-4` | `robustness_mimic_icd2_*.csv` | Figure 8, Table 1 |
-| Final-ICD-only filtering control: 8B trained with only the V4 gate applied at build time (V1–V3 acceptance thresholds removed; best-of-N selection still in). | `run_postprocessing.py` step 9 (`merlin_v4only_icd2x`); `run_plan.yaml` #20–22; `k8s/watch_ft_8b_full_v4only2icd.yaml`; `scripts/analysis/bootstrap_v4only_deltas.py` | rows `8b-full-v4only-icd2-e*`, `test-8b-v4only-icd2-e4` | Not in the camera-ready. Seed 42 only; seeds 43/44 are configured but have no results here. |
+| Final-ICD-only filtering control: 8B trained with only the V4 gate applied at build time (V1–V3 acceptance thresholds removed; best-of-N selection still in). | `run_postprocessing.py` step 9 (`merlin_v4only_icd2x`); `run_plan.yaml` #20–22; `k8s/watch_ft_8b_full_v4only2icd.yaml`; `scripts/analysis/bootstrap_v4only_deltas.py` | rows `8b-full-v4only-icd2[-seed43\|-seed44]-e*`, `test-8b-v4only-icd2-{e4,seed43-e1,seed44-e3}` | Seeds 42 and 44; seed 43 see below |
 | WikiDoc mapping attrition: rebuilds the pre-mapping candidate frame and reruns the mapping with the pipeline's own functions. | `scripts/analysis/wikidoc_attrition.py` | `wikidoc_attrition_{by_complaint,characteristics,icd_chapter}.csv` | Appendix A.1, Table 3 |
 | Per-stage acceptance and regeneration burden, recovered from the W&B console logs of the generation runs. | `scripts/analysis/regeneration_burden.py` | `regeneration_burden_by_{stage,model_stage,run_stage}.csv` | §3.3 |
 | Reasoning-free rate per checkpoint (fine-tuned models that emit the templated summary or the JSON answer with < 10 words of reasoning). | `scripts/analysis/reasoning_free_rate.py` | printed table | Appendix F.6, Table 10 |
 | Blinded, paired clinician audit of V2/V4 rationales: loop vs. zero-shot, 42 admissions, two clinicians. | Cohort: `scripts/analysis/build_trace_audit_export.py`, `draw_audit_batch1.py`. Interface, rubric, analysis: [merlin-ddx-annotator](https://github.com/DATEXIS/merlin-ddx-annotator) | annotator repo `results/` | Appendix B, Limitations |
+
+**Final-ICD-only control, seed 43.** Seeds 42, 43 and 44 were all trained;
+seed 43's training loss tracks seed 44's at every epoch. Its dev evaluations
+for epochs 2–4 failed in serving: the vLLM server returned an empty string for
+every admission at every stage, so those rows score 0. The epoch watcher then
+selected epoch 1 by default, and `test-8b-v4only-icd2-seed43-e1` is the test
+eval of that epoch. Because the selection did not compare real scores, seed 43
+is not used in the paper. The rows stay in the CSV as the pipeline produced
+them. At epoch 1, where all three seeds have valid dev evals, they agree
+closely (dev ICD macro-F1 11.12 / 11.76 / 11.44, Recall@1 49.6 / 52.2 / 49.8).
 
 The bootstraps resample test admissions (2,000 resamples, seed 42), not
 training seeds; training-seed variance is reported separately (Figure 8).
