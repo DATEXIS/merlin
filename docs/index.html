@@ -48,7 +48,7 @@
   figure { margin: 24px 0; }
   figure img { width: 100%; height: auto; display: block; }
   figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
-  .teaser { max-width: 640px; margin: 24px auto 0; }
+  .teaser { margin: 24px 0 0; }  /* full text-column width; phones get the 3:2 og.png */
   .teaser img { border-radius: 10px; }
   figure.narrow img { max-width: 560px; margin: 0 auto; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 24px 0; }
@@ -118,7 +118,10 @@
 </header>
 
 <figure class="teaser">
-  <img src="static/og.png" alt="The four MERLIN-DDx stages on one case: symptoms (epigastric pain radiating to the back, nausea, fever), a ranked differential with cholecystitis first, lab reranking with elevated lipase moving pancreatitis to first, and discharge ICD codes K85.90, E86.0, E87.6, I10.">
+  <picture>
+    <source media="(max-width: 640px)" srcset="static/og.png">
+    <img src="static/teaser.png" width="2133" height="907" alt="One illustrative case through MERLIN-DDx: an admission note with highlighted symptoms (epigastric pain radiating to the back, nausea and vomiting, low-grade fever) and a history of hypertension, plus labs (lipase 3× ULN, troponin normal). V1 extracts the symptoms; V2 ranks cholecystitis above pancreatitis; V3 moves pancreatitis to first given the lipase; V4 predicts ICD codes K85.90 acute pancreatitis, E86.0 dehydration, E87.6 hypokalemia and I10 hypertension.">
+  </picture>
 </figure>
 <p class="note">Illustrative textbook case, not a MIMIC-IV admission.</p>
 
